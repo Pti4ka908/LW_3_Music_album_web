@@ -43,10 +43,13 @@ class AlbumController extends Controller
         $imageHash = $this->uploadedImageHash($request);
 
         // проверяем полный дубликат
-        if ($this->duplicateExists($attributes, $tracks, $imageHash)) {
+        $duplicate = $this->findDuplicate($attributes, $tracks, $imageHash);
+
+        if ($duplicate !== null) {
             return back()
                 ->withInput()
-                ->withErrors(['duplicate' => 'Данный альбом уже существует!']);
+                ->withErrors(['duplicate' => 'Данный альбом уже существует!'])
+                ->with('duplicateAlbum', $this->duplicateAlbumData($duplicate));
         }
 
         $storedImagePath = null;
@@ -109,10 +112,13 @@ class AlbumController extends Controller
             : $album->image_hash;
 
         // проверяем дубликат, кроме самого себя
-        if ($this->duplicateExists($attributes, $tracks, $imageHash, $album->id)) {
+        $duplicate = $this->findDuplicate($attributes, $tracks, $imageHash, $album->id);
+
+        if ($duplicate !== null) {
             return back()
                 ->withInput()
-                ->withErrors(['duplicate' => 'Данный альбом уже существует!']);
+                ->withErrors(['duplicate' => 'Данный альбом уже существует!'])
+                ->with('duplicateAlbum', $this->duplicateAlbumData($duplicate));
         }
 
         $oldImagePath = $album->image_path;
@@ -179,10 +185,17 @@ class AlbumController extends Controller
     }
 
     // восстановление альбома из корзины
-    public function restore(string $id)
+    public function restore(Request $request, string $id)
     {
         $album = Album::onlyTrashed()->findOrFail($id);
         $album->restore();
+
+        // из формы дубликата возвращаем пользователя сразу к восстановленному альбому
+        if ($request->input('redirect') === 'album') {
+            return redirect()
+                ->route('albums.show', $album)
+                ->with('success', 'Альбом восстановлен.');
+        }
 
         return redirect()
             ->route('albums.trash')
@@ -407,12 +420,12 @@ class AlbumController extends Controller
     }
 
     // ищем полный дубликат
-    private function duplicateExists(
+    private function findDuplicate(
         array $attributes,
         array $tracks,
         ?string $imageHash,
         ?int $ignoreId = null
-    ): bool {
+    ): ?Album {
         $existingAlbums = Album::withTrashed()->with('tracks')->get();
 
         // эти поля заполняет пользователь
@@ -470,11 +483,22 @@ class AlbumController extends Controller
 
             // даже разница в одну секунду уже не дубликат
             if ($existingTracks === $tracks) {
-                return true;
+                return $existing;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    // краткие данные дубликата для сообщения об ошибке
+    private function duplicateAlbumData(Album $album): array
+    {
+        return [
+            'id' => $album->id,
+            'title' => $album->title,
+            'artist' => $album->artist,
+            'trashed' => $album->trashed(),
+        ];
     }
 
     // приводим значения к строке для сравнения

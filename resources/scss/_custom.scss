@@ -145,6 +145,14 @@ body {
   object-fit: cover;
 }
 
+//кнопки в корзине одинаковой высоты
+.trash-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 35px;
+}
+
 //бейдж типа релиза
 .album-type {
   position: absolute;

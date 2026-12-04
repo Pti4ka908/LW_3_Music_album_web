@@ -88,6 +88,41 @@ class AlbumTest extends TestCase
         $this->assertSame(2, Album::withTrashed()->count());
     }
 
+    public function test_duplicate_from_trash_offers_quick_restore(): void
+    {
+        $this->post('/albums', $this->payload());
+        $album = Album::firstOrFail();
+        $this->delete('/albums/' . $album->id);
+
+        $response = $this->from('/albums/create')->post('/albums', $this->payload());
+
+        $response->assertRedirect('/albums/create');
+        $response->assertSessionHasErrors('duplicate');
+        $response->assertSessionHas('duplicateAlbum', function (array $data) use ($album) {
+            return $data['id'] === $album->id
+                && $data['trashed'] === true
+                && $data['title'] === 'Тестовый сингл';
+        });
+
+        $this->get('/albums/create')
+            ->assertOk()
+            ->assertSee('Восстановить из корзины');
+    }
+
+    public function test_quick_restore_from_duplicate_opens_album(): void
+    {
+        $this->post('/albums', $this->payload());
+        $album = Album::firstOrFail();
+        $this->delete('/albums/' . $album->id);
+
+        $this->patch('/albums/' . $album->id . '/restore', ['redirect' => 'album'])
+            ->assertRedirect('/albums/' . $album->id)
+            ->assertSessionHas('success', 'Альбом восстановлен.');
+
+        $this->assertNotSoftDeleted('albums', ['id' => $album->id]);
+        $this->assertSame(1, Album::count());
+    }
+
     public function test_album_can_be_soft_deleted(): void
     {
         $this->post('/albums', $this->payload());

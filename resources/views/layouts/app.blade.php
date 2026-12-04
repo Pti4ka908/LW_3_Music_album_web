@@ -99,9 +99,59 @@
 
         {{-- ошибка полного дубликата --}}
         @if ($errors->has('duplicate'))
+            @php $duplicateAlbum = session('duplicateAlbum'); @endphp
+
             <div class="alert alert-danger" role="alert">
                 <strong>Ошибка</strong>
-                <p class="mb-0">{{ $errors->first('duplicate') }}</p>
+
+                <p class="{{ $duplicateAlbum ? 'mb-2' : 'mb-0' }}">
+                    {{ $errors->first('duplicate') }}
+                </p>
+
+                @if ($duplicateAlbum)
+                    <p class="small mb-2">
+                        @if ($duplicateAlbum['trashed'])
+                            Альбом «{{ $duplicateAlbum['title'] }}»
+                            ({{ $duplicateAlbum['artist'] }}) находится в корзине.
+                            Восстановите его, чтобы продолжить работу с ним.
+                        @else
+                            Такой альбом уже есть в списке:
+                            «{{ $duplicateAlbum['title'] }}»
+                            ({{ $duplicateAlbum['artist'] }}).
+                        @endif
+                    </p>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        @if ($duplicateAlbum['trashed'])
+                            <form
+                                action="{{ route('albums.restore', $duplicateAlbum['id']) }}"
+                                method="POST"
+                            >
+                                @csrf
+                                @method('PATCH')
+
+                                <input type="hidden" name="redirect" value="album">
+
+                                <button type="submit" class="btn btn-sm btn-accent">
+                                    <i class="fa-solid fa-rotate-left me-1"></i>
+                                    Восстановить из корзины
+                                </button>
+                            </form>
+
+                            <a href="{{ route('albums.trash') }}" class="btn btn-sm btn-outline-light">
+                                Открыть корзину
+                            </a>
+                        @else
+                            <a
+                                href="{{ route('albums.show', $duplicateAlbum['id']) }}"
+                                class="btn btn-sm btn-outline-light"
+                            >
+                                <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>
+                                Открыть альбом
+                            </a>
+                        @endif
+                    </div>
+                @endif
             </div>
         @endif
 

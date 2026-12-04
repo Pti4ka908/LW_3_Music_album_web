@@ -86,7 +86,7 @@
                                 </td>
 
                                 <td class="text-end">
-                                    <div class="d-inline-flex flex-wrap gap-2 justify-content-end">
+                                    <div class="trash-actions d-inline-flex flex-wrap gap-2 justify-content-end">
 
                                         <form action="{{ route('albums.restore', $album->id) }}" method="POST">
                                             @csrf
