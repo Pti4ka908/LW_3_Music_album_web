@@ -1,0 +1,102 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Album;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AlbumTest extends TestCase
+{
+    use RefreshDatabase;
+
+    // данные корректного альбома
+    private function payload(array $overrides = []): array
+    {
+        return array_replace_recursive([
+            'type' => 'Сингл',
+            'title' => 'Тестовый сингл',
+            'artist' => 'Тестовый исполнитель',
+            'release_year' => 2024,
+            'genre' => 'Рок',
+            'description' => 'Короткое описание',
+            'tracks' => [
+                [
+                    'title' => 'Первый трек',
+                    'duration_seconds' => 120,
+                    'availability_code' => 0,
+                ],
+            ],
+        ], $overrides);
+    }
+
+    public function test_root_redirects_to_albums(): void
+    {
+        $this->get('/')->assertRedirect('/albums');
+    }
+
+    public function test_albums_index_is_available(): void
+    {
+        $this->get('/albums')->assertOk();
+    }
+
+    public function test_album_can_be_created(): void
+    {
+        $this->post('/albums', $this->payload())->assertRedirect('/albums');
+
+        $this->assertDatabaseHas('albums', ['title' => 'Тестовый сингл']);
+        $this->assertDatabaseHas('tracks', ['title' => 'Первый трек', 'duration_seconds' => 120]);
+    }
+
+    public function test_empty_optional_fields_are_allowed(): void
+    {
+        $payload = $this->payload([
+            'genre' => '',
+            'description' => '',
+        ]);
+
+        $this->post('/albums', $payload)->assertRedirect('/albums');
+
+        $this->assertDatabaseHas('albums', [
+            'title' => 'Тестовый сингл',
+            'genre' => null,
+            'description' => null,
+        ]);
+    }
+
+    public function test_duplicate_album_is_rejected(): void
+    {
+        $this->post('/albums', $this->payload());
+        $this->post('/albums', $this->payload())->assertSessionHasErrors('duplicate');
+
+        $this->assertSame(1, Album::withTrashed()->count());
+    }
+
+    public function test_one_second_difference_is_not_duplicate(): void
+    {
+        $this->post('/albums', $this->payload());
+        $this->post('/albums', $this->payload([
+            'tracks' => [
+                [
+                    'title' => 'Первый трек',
+                    'duration_seconds' => 121,
+                    'availability_code' => 0,
+                ],
+            ],
+        ]))->assertRedirect('/albums');
+
+        $this->assertSame(2, Album::withTrashed()->count());
+    }
+
+    public function test_album_can_be_soft_deleted(): void
+    {
+        $this->post('/albums', $this->payload());
+
+        $album = Album::firstOrFail();
+        $this->delete('/albums/' . $album->id)->assertRedirect('/albums');
+
+        $this->assertSoftDeleted('albums', ['id' => $album->id]);
+        $this->assertNull(Album::find($album->id));
+        $this->assertNotNull(Album::withTrashed()->find($album->id));
+    }
+}
