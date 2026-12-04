@@ -1,0 +1,252 @@
+//общие стили
+html, body {
+  min-height: 100vh;
+}
+
+body {
+  background-color: $bg;
+  color: $text;
+}
+
+//шапка
+.header {
+  background-color: $header-bg;
+  padding: 0.5em 0;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3em;
+  height: 3em;
+  background-color: $accent-text;
+  color: $accent;
+  font-size: 1.4rem;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.site_name {
+  color: $accent;
+  font-size: 1.5rem;
+  font-weight: bold;
+}
+
+.header .navbar-nav .nav-link {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.header .navbar-nav .nav-link:hover,
+.header .navbar-nav .nav-link:focus,
+.header .navbar-nav .nav-link.active {
+  color: $accent;
+}
+
+.header .navbar-toggler {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.header .navbar-toggler-icon {
+  background-image: none;
+  position: relative;
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.header .navbar-toggler-icon::before {
+  content: "☰";
+  color: #fff;
+  font-size: 1.2rem;
+}
+
+//кнопки
+.btn-accent {
+  background-color: $accent;
+  color: $accent-text;
+  border: none;
+  border-radius: 5px;
+  padding: 0.5em 1.5em;
+  cursor: pointer;
+}
+
+.btn-accent:hover,
+.btn-accent:focus,
+.btn-accent:active {
+  background-color: darken($accent, 10%);
+  color: $accent-text;
+}
+
+//карточки
+.album-card {
+  background-color: $card-base;
+  border: 1px solid rgba($secondary, 0.35);
+  color: $text;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.album-col .album-card {
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background-color 0.25s ease,
+    border-color 0.25s ease;
+
+  &:hover,
+  &:focus-within {
+    transform: translateY(-8px) scale(1.02);
+    position: relative;
+    z-index: 5;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  }
+}
+
+.album-card .card-title {
+  color: $text;
+}
+
+.album-card .card-text {
+  color: $secondary;
+  font-size: 0.9em;
+}
+
+.album-card .card-footer {
+  background-color: transparent;
+  border-top: 1px solid rgba($secondary, 0.25);
+}
+
+//обложка
+.album-cover {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background-color: lighten($card-base, 5%);
+}
+
+.album-cover-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+}
+
+.image-preview {
+  max-width: 240px;
+  max-height: 240px;
+  object-fit: cover;
+}
+
+//бейдж типа релиза
+.album-type {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2;
+  color: $secondary;
+  background-color: lighten($card-base, 5%);
+  border: 1px solid $secondary;
+  border-radius: 5px;
+  padding: 0.2em 0.5em;
+  cursor: help;
+}
+
+.album-type-badge {
+  cursor: help;
+}
+
+//список треков в карточке
+.album-card .track-list {
+  list-style: none;
+  padding-left: 0;
+  margin-bottom: 0;
+  font-size: 0.85em;
+  color: $secondary;
+}
+
+.track-blocked {
+  color: $secondary;
+  opacity: 0.55;
+}
+
+.track-blocked .track-title {
+  text-decoration: line-through;
+}
+
+.code-badge {
+  cursor: help;
+  font-weight: normal;
+}
+
+//формы
+.form-control,
+.form-select {
+  background-color: lighten($card-base, 4%);
+  border-color: rgba($secondary, 0.35);
+  color: $text;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: lighten($card-base, 6%);
+  border-color: $accent;
+  color: $text;
+  box-shadow: 0 0 0 0.2rem rgba($accent, 0.2);
+}
+
+.form-control::placeholder {
+  color: rgba($secondary, 0.7);
+}
+
+.form-control.is-invalid,
+.form-select.is-invalid {
+  border-color: #dc3545;
+}
+
+.invalid-feedback {
+  color: #ff9b9b;
+}
+
+.track-row {
+  background-color: lighten($card-base, 2%);
+  border-color: rgba($secondary, 0.25) !important;
+}
+
+.track-row .form-control,
+.track-row .form-select {
+  background-color: lighten($card-base, 5%);
+}
+
+//футер
+.footer {
+  margin-top: 2rem;
+}
+
+.footer_container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid $line;
+  padding: 1em 0;
+  color: $text;
+}
+
+.social {
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  border: 1px solid $line;
+  border-radius: 50%;
+  text-align: center;
+  line-height: 1.6em;
+  margin-left: 0.5em;
+  font-size: 0.8em;
+  color: $text;
+  text-decoration: none;
+
+  &:hover {
+    color: $accent;
+    border-color: $accent;
+  }
+}

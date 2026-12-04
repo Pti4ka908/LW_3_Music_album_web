@@ -1,0 +1,34 @@
+$bg: #131313;             //фон страницы
+$header-bg: #ce0000;      //фон шапки
+$accent: #FFCC00;         //акцент
+$accent-text: #000000;    //текст на акценте
+$text: #ffffff;           //основной текст
+$secondary: #d1d1d1;      //подписи, рамки
+$line: #cccccc;           //линии футера, рамки иконок соцсетей
+$card-base: #1f1f1f;      //базовый тёмный фон карточек
+
+$primary: $accent;
+$body-bg: $bg;
+$body-color: $text;
+$link-color: $accent;
+
+//брейкпоинты Bootstrap
+$grid-breakpoints: (
+  xs: 0,
+  sm: 576px,
+  md: 768px,
+  lg: 992px,
+  xl: 1200px,
+  xxl: 1400px,
+  wide: 1500px
+);
+
+//максимальные ширины контейнера для брейкпоинтов
+$container-max-widths: (
+  sm: 540px,
+  md: 720px,
+  lg: 960px,
+  xl: 1140px,
+  xxl: 1320px,
+  wide: 1460px
+);
