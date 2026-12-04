@@ -35,7 +35,7 @@
 
             @foreach ($albums as $album)
 
-                <div class="col-12 col-sm-6 col-md-4 col-lg-4 col-xl-3 col-xxl-3 col-wide mb-4 album-col">
+                <div class="col-12 col-sm-6 col-lg-3 mb-4 album-col">
 
                     <article class="card album-card h-100">
 
