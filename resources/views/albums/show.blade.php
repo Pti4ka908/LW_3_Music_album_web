@@ -173,21 +173,13 @@
 
                                         @else
 
-                                            <span
-                                                class="text-secondary"
-                                                data-bs-toggle="tooltip"
-                                                title="Недоступно: {{ $track->availabilityReason() }}"
-                                            >
-                                                <i class="fa-solid fa-lock me-1"></i>
+                                            <span class="text-secondary">
+                                                <i
+                                                    class="fa-solid fa-lock me-1"
+                                                    data-bs-toggle="tooltip"
+                                                    title="Недоступен: {{ $track->availabilityReason() }}"
+                                                ></i>
                                                 Недоступен
-                                            </span>
-
-                                            <span
-                                                class="badge text-bg-secondary code-badge ms-1"
-                                                data-bs-toggle="tooltip"
-                                                title="Код {{ $track->availability_code }}: {{ $track->availabilityReason() }}"
-                                            >
-                                                код {{ $track->availability_code }}
                                             </span>
 
                                         @endif

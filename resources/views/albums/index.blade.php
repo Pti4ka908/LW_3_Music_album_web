@@ -111,18 +111,10 @@
                                         <span class="d-flex align-items-center gap-2 flex-shrink-0">
 
                                             @if (!$track->isAvailable())
-                                                <span
-                                                    class="badge text-bg-secondary code-badge"
-                                                    data-bs-toggle="tooltip"
-                                                    title="Код {{ $track->availability_code }}: {{ $track->availabilityReason() }}"
-                                                >
-                                                    код {{ $track->availability_code }}
-                                                </span>
-
                                                 <i
                                                     class="fa-solid fa-lock text-secondary"
                                                     data-bs-toggle="tooltip"
-                                                    title="Недоступно: {{ $track->availabilityReason() }}"
+                                                    title="Недоступен: {{ $track->availabilityReason() }}"
                                                 ></i>
                                             @endif
 

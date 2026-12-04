@@ -60,10 +60,9 @@
                     </li>
                 </ul>
 
-                <a href="{{ route('albums.create') }}" class="btn btn-accent">
-                    <i class="fa-solid fa-plus me-1"></i>
-                    Добавить
-                </a>
+                <button type="button" class="btn btn-accent btn-download">
+                    Загрузить
+                </button>
 
             </div>
         </div>
@@ -122,6 +121,34 @@
 
         </div>
     </footer>
+
+    {{-- всплывающее уведомление кнопки загрузки --}}
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1200;">
+        <div
+            id="downloadToast"
+            class="toast"
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            data-bs-delay="3500"
+        >
+            <div class="toast-header">
+                <i class="fa-solid fa-compact-disc fa-spin text-warning me-2" aria-hidden="true"></i>
+                <strong class="me-auto">Загрузка</strong>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="toast"
+                    aria-label="Закрыть"
+                ></button>
+            </div>
+
+            <div class="toast-body">
+                Извините, в текущий момент этот функционал недоступен.
+            </div>
+        </div>
+    </div>
 
     <script src="{{ mix('js/app.js') }}" defer></script>
 

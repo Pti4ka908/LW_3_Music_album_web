@@ -20,7 +20,25 @@ document.addEventListener('DOMContentLoaded', function () {
     initImageField();
     initTrackRows();
     initFormValidation();
+    initDownloadToast();
 });
+
+// показываем уведомление при нажатии на кнопку загрузки
+function initDownloadToast() {
+    const toastElement = document.getElementById('downloadToast');
+
+    if (!toastElement) {
+        return;
+    }
+
+    const toast = new bootstrap.Toast(toastElement);
+
+    document.querySelectorAll('.btn-download').forEach(function (button) {
+        button.addEventListener('click', function () {
+            toast.show();
+        });
+    });
+}
 
 // краткая справка по выбранному типу релиза
 function initTypeInfo() {

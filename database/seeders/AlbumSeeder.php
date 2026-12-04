@@ -124,50 +124,21 @@ class AlbumSeeder extends Seeder
         ];
     }
 
-    // рисуем простую обложку без внешних картинок
+    // копируем готовую обложку из папки сидера в storage
     private function makeCover(string $seed): string
     {
         $path = 'albums/seed-' . $seed . '.jpg';
+        $source = database_path('seeders/covers/' . $seed . '.jpg');
 
-        if (Storage::disk('public')->exists($path)) {
-            return $path;
+        if (!is_file($source)) {
+            throw new \RuntimeException('Не найдена обложка для сидера: ' . $seed);
         }
 
-        $image = imagecreatetruecolor(600, 600);
-        $palette = [
-            'daitetank' => [40, 70, 120],
-            'qwerty' => [120, 40, 40],
-            'roots' => [35, 90, 60],
-            'otvet' => [95, 55, 120],
-            'cameonme' => [110, 80, 30],
-        ];
+        $contents = file_get_contents($source);
 
-        [$baseR, $baseG, $baseB] = $palette[$seed] ?? [60, 60, 60];
-
-        // плавный градиент
-        for ($y = 0; $y < 600; $y++) {
-            $ratio = $y / 600;
-            $color = imagecolorallocate(
-                $image,
-                (int) ($baseR + 60 * $ratio),
-                (int) ($baseG + 60 * $ratio),
-                (int) ($baseB + 60 * $ratio)
-            );
-            imageline($image, 0, $y, 600, $y, $color);
+        if ($contents === false) {
+            throw new \RuntimeException('Не удалось прочитать обложку: ' . $seed);
         }
-
-        // пластинка
-        $accent = imagecolorallocate($image, 255, 204, 0);
-        $dark = imagecolorallocate($image, 20, 20, 20);
-        imagefilledellipse($image, 300, 300, 360, 360, $accent);
-        imagefilledellipse($image, 300, 300, 280, 280, $dark);
-        imagefilledellipse($image, 300, 300, 60, 60, $accent);
-
-        ob_start();
-        imagejpeg($image, null, 90);
-        $contents = ob_get_clean();
-
-        imagedestroy($image);
 
         Storage::disk('public')->put($path, $contents);
 
