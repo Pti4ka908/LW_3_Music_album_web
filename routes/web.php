@@ -6,5 +6,10 @@ use Illuminate\Support\Facades\Route;
 // главная страница ведёт к списку альбомов
 Route::redirect('/', '/albums');
 
+// корзина: список, восстановление и окончательное удаление
+Route::get('albums/trash', [AlbumController::class, 'trash'])->name('albums.trash');
+Route::patch('albums/{id}/restore', [AlbumController::class, 'restore'])->name('albums.restore');
+Route::delete('albums/{id}/force-delete', [AlbumController::class, 'forceDelete'])->name('albums.forceDelete');
+
 // все действия CRUD для альбомов
 Route::resource('albums', AlbumController::class);

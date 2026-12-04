@@ -99,4 +99,42 @@ class AlbumTest extends TestCase
         $this->assertNull(Album::find($album->id));
         $this->assertNotNull(Album::withTrashed()->find($album->id));
     }
+
+    public function test_trash_page_shows_deleted_album(): void
+    {
+        $this->post('/albums', $this->payload());
+        $album = Album::firstOrFail();
+        $this->delete('/albums/' . $album->id);
+
+        $this->get('/albums/trash')
+            ->assertOk()
+            ->assertSee('Тестовый сингл');
+    }
+
+    public function test_trashed_album_can_be_restored(): void
+    {
+        $this->post('/albums', $this->payload());
+        $album = Album::firstOrFail();
+        $this->delete('/albums/' . $album->id);
+
+        $this->patch('/albums/' . $album->id . '/restore')
+            ->assertRedirect('/albums/trash');
+
+        $this->assertNotSoftDeleted('albums', ['id' => $album->id]);
+        $this->assertSame(1, Album::count());
+    }
+
+    public function test_trashed_album_can_be_force_deleted(): void
+    {
+        $this->post('/albums', $this->payload());
+        $album = Album::firstOrFail();
+        $this->delete('/albums/' . $album->id);
+
+        $this->delete('/albums/' . $album->id . '/force-delete')
+            ->assertRedirect('/albums/trash');
+
+        $this->assertDatabaseMissing('albums', ['id' => $album->id]);
+        $this->assertDatabaseMissing('tracks', ['album_id' => $album->id]);
+        $this->assertSame(0, Album::withTrashed()->count());
+    }
 }

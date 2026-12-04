@@ -58,6 +58,19 @@
                             Добавить альбом
                         </a>
                     </li>
+
+                    <li class="nav-item">
+                        <a
+                            class="nav-link {{ request()->routeIs('albums.trash') ? 'active' : '' }}"
+                            href="{{ route('albums.trash') }}"
+                        >
+                            Корзина
+
+                            @if (($trashedCount ?? 0) > 0)
+                                <span class="badge text-bg-warning ms-1">{{ $trashedCount }}</span>
+                            @endif
+                        </a>
+                    </li>
                 </ul>
 
                 <button type="button" class="btn btn-accent btn-download">

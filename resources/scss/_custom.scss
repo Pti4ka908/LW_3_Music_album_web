@@ -138,6 +138,13 @@ body {
   object-fit: cover;
 }
 
+//миниатюра в корзине
+.trash-thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+}
+
 //бейдж типа релиза
 .album-type {
   position: absolute;

@@ -167,6 +167,46 @@ class AlbumController extends Controller
             ->with('success', 'Альбом перемещён в корзину.');
     }
 
+    // список удалённых альбомов
+    public function trash()
+    {
+        $albums = Album::onlyTrashed()
+            ->with('tracks')
+            ->orderByDesc('deleted_at')
+            ->get();
+
+        return view('albums.trash', compact('albums'));
+    }
+
+    // восстановление альбома из корзины
+    public function restore(string $id)
+    {
+        $album = Album::onlyTrashed()->findOrFail($id);
+        $album->restore();
+
+        return redirect()
+            ->route('albums.trash')
+            ->with('success', 'Альбом восстановлен.');
+    }
+
+    // окончательное удаление альбома
+    public function forceDelete(string $id)
+    {
+        $album = Album::onlyTrashed()->findOrFail($id);
+
+        // удаляем обложку, чтобы не оставлять мусор в storage
+        if ($album->image_path) {
+            Storage::disk('public')->delete($album->image_path);
+        }
+
+        // треки удалятся каскадом на уровне базы
+        $album->forceDelete();
+
+        return redirect()
+            ->route('albums.trash')
+            ->with('success', 'Альбом удалён навсегда.');
+    }
+
     // данные для формы
     private function formData(Album $album): array
     {
