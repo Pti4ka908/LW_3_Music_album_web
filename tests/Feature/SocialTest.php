@@ -121,6 +121,41 @@ class SocialTest extends TestCase
         $this->assertSame(0, Comment::count());
     }
 
+    public function test_only_admin_can_delete_any_comment(): void
+    {
+        $owner = User::factory()->create(['username' => 'owner']);
+        $author = User::factory()->create(['username' => 'author']);
+        $admin = User::factory()->create(['username' => 'admin', 'is_admin' => true]);
+        $album = $this->makeAlbum($owner);
+        $comment = $album->comments()->create([
+            'user_id' => $author->id,
+            'body' => 'Комментарий для удаления',
+        ]);
+
+        $this->actingAs($author)
+            ->get('/albums/'.$album->id)
+            ->assertOk()
+            ->assertDontSee('Удалить этот комментарий?');
+
+        $this->actingAs($author)
+            ->delete('/comments/'.$comment->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('comments', ['id' => $comment->id]);
+
+        $this->actingAs($admin)
+            ->get('/albums/'.$album->id)
+            ->assertOk()
+            ->assertSee('Удалить');
+
+        $this->actingAs($admin)
+            ->delete('/comments/'.$comment->id)
+            ->assertRedirect('/albums/'.$album->id)
+            ->assertSessionHas('success', 'Комментарий удалён.');
+
+        $this->assertDatabaseMissing('comments', ['id' => $comment->id]);
+    }
+
     public function test_friendship_creates_reverse_link_and_removal_deletes_both_directions(): void
     {
         $alice = User::factory()->create(['username' => 'alice']);

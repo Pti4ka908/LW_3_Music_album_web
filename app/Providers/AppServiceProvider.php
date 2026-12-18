@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Album;
+use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
@@ -51,6 +52,10 @@ class AppServiceProvider extends ServiceProvider
 
         // корзина доступна только администратору
         Gate::define('manage-trash', function (User $user) {
+            return $user->isAdmin();
+        });
+
+        Gate::define('delete-comment', function (User $user, Comment $comment) {
             return $user->isAdmin();
         });
 

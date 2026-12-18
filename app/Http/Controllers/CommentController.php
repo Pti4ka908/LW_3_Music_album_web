@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Album;
+use App\Models\Comment;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CommentController extends Controller
 {
@@ -42,5 +45,18 @@ class CommentController extends Controller
         return redirect()
             ->route('albums.show', $album)
             ->with('success', 'Комментарий добавлен.');
+    }
+
+    // удаление любого комментария доступно только администратору
+    public function destroy(Comment $comment): RedirectResponse
+    {
+        Gate::authorize('delete-comment', $comment);
+
+        $album = $comment->album;
+        $comment->delete();
+
+        return redirect()
+            ->route('albums.show', $album)
+            ->with('success', 'Комментарий удалён.');
     }
 }

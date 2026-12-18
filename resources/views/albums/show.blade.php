@@ -283,9 +283,26 @@
                                     @endif
                                 </div>
 
-                                <time class="small text-secondary" datetime="{{ $comment->created_at?->toIso8601String() }}">
-                                    {{ $comment->created_at?->format('d.m.Y H:i') }}
-                                </time>
+                                <div class="d-flex align-items-center gap-2">
+                                    <time class="small text-secondary" datetime="{{ $comment->created_at?->toIso8601String() }}">
+                                        {{ $comment->created_at?->format('d.m.Y H:i') }}
+                                    </time>
+
+                                    @can('delete-comment', $comment)
+                                        <form
+                                            action="{{ route('comments.destroy', $comment) }}"
+                                            method="POST"
+                                            onsubmit="return confirm('Удалить этот комментарий?')"
+                                        >
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="fa-solid fa-trash me-1"></i>
+                                                Удалить
+                                            </button>
+                                        </form>
+                                    @endcan
+                                </div>
                             </div>
 
                             <p class="mb-0 text-break">{{ $comment->body }}</p>
