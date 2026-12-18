@@ -3,12 +3,24 @@
 namespace Tests\Feature;
 
 use App\Models\Album;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AlbumTest extends TestCase
 {
     use RefreshDatabase;
+
+    // пользователь-владелец тестовых альбомов
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create();
+        $this->actingAs($this->user);
+    }
 
     // данные корректного альбома
     private function payload(array $overrides = []): array
@@ -37,7 +49,10 @@ class AlbumTest extends TestCase
 
     public function test_albums_index_is_available(): void
     {
-        $this->get('/albums')->assertOk();
+        $this->get('/albums')
+            ->assertOk()
+            ->assertSee('Все альбомы')
+            ->assertSee('Общая подборка карточек, созданных всеми зарегистрированными пользователями');
     }
 
     public function test_album_can_be_created(): void
@@ -71,6 +86,36 @@ class AlbumTest extends TestCase
         ]))->assertRedirect('/albums');
 
         $this->assertDatabaseHas('tracks', ['title' => 'Яд']);
+    }
+
+    public function test_duplicate_track_titles_are_rejected_within_the_same_album(): void
+    {
+        $payload = $this->payload([
+            'tracks' => [
+                ['title' => 'Один трек', 'duration_seconds' => 120, 'availability_code' => 0],
+                ['title' => 'Один трек', 'duration_seconds' => 130, 'availability_code' => 0],
+            ],
+        ]);
+
+        $this->post('/albums', $payload)
+            ->assertSessionHasErrors(['tracks.0.title', 'tracks.1.title']);
+
+        $this->assertSame(0, Album::count());
+    }
+
+    public function test_track_titles_with_different_case_are_not_duplicates(): void
+    {
+        $payload = $this->payload([
+            'tracks' => [
+                ['title' => 'Один трек', 'duration_seconds' => 120, 'availability_code' => 0],
+                ['title' => 'один трек', 'duration_seconds' => 130, 'availability_code' => 0],
+            ],
+        ]);
+
+        $this->post('/albums', $payload)
+            ->assertRedirect('/albums');
+
+        $this->assertSame(1, Album::count());
     }
 
     public function test_empty_optional_fields_are_allowed(): void
@@ -364,6 +409,9 @@ class AlbumTest extends TestCase
         $album = Album::firstOrFail();
         $this->delete('/albums/' . $album->id);
 
+        $this->user->is_admin = true;
+        $this->user->save();
+
         $this->get('/albums/trash')
             ->assertOk()
             ->assertSee('Тестовый сингл');
@@ -374,6 +422,9 @@ class AlbumTest extends TestCase
         $this->post('/albums', $this->payload());
         $album = Album::firstOrFail();
         $this->delete('/albums/' . $album->id);
+
+        $this->user->is_admin = true;
+        $this->user->save();
 
         $this->patch('/albums/' . $album->id . '/restore')
             ->assertRedirect('/albums/trash');
@@ -387,6 +438,9 @@ class AlbumTest extends TestCase
         $this->post('/albums', $this->payload());
         $album = Album::firstOrFail();
         $this->delete('/albums/' . $album->id);
+
+        $this->user->is_admin = true;
+        $this->user->save();
 
         $this->delete('/albums/' . $album->id . '/force-delete')
             ->assertRedirect('/albums/trash');

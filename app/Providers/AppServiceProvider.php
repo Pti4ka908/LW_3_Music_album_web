@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\Album;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,9 +23,36 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // правила доступа для альбомов
+        Gate::define('update-album', function (User $user, Album $album) {
+            return $user->isAdmin() || (int) $album->user_id === (int) $user->id;
+        });
+
+        Gate::define('delete-album', function (User $user, Album $album) {
+            return $user->isAdmin() || (int) $album->user_id === (int) $user->id;
+        });
+
+        Gate::define('restore-album', function (User $user, Album $album) {
+            return $user->isAdmin();
+        });
+
+        Gate::define('force-delete-album', function (User $user, Album $album) {
+            return $user->isAdmin();
+        });
+
+        // корзина доступна только администратору
+        Gate::define('manage-trash', function (User $user) {
+            return $user->isAdmin();
+        });
+
         // счётчик удалённых альбомов для ссылки на корзину
         View::composer('layouts.app', function ($view) {
-            $view->with('trashedCount', Album::onlyTrashed()->count());
+            $user = auth()->user();
+
+            $view->with(
+                'trashedCount',
+                $user && $user->isAdmin() ? Album::onlyTrashed()->count() : 0
+            );
         });
     }
 }

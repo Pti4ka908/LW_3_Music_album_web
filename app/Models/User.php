@@ -2,8 +2,9 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -12,37 +13,62 @@ class User extends Authenticatable
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
+    // поля, которые можно заполнять из форм
     protected $fillable = [
         'name',
+        'username',
         'email',
         'password',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
+    // скрываем чувствительные поля при сериализации
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    // преобразование типов полей
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_admin' => 'boolean',
         ];
+    }
+
+    // альбомы, созданные пользователем
+    public function albums(): HasMany
+    {
+        return $this->hasMany(Album::class);
+    }
+
+    // комментарии пользователя
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    // друзья пользователя (связь многие-ко-многим)
+    public function friends(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'friendships', 'user_id', 'friend_id')
+            ->withTimestamps();
+    }
+
+    // проверка, является ли пользователь администратором
+    public function isAdmin(): bool
+    {
+        return (bool) $this->is_admin;
+    }
+
+    // проверка дружбы с другим пользователем
+    public function isFriendsWith(?User $user): bool
+    {
+        if ($user === null || $user->id === $this->id) {
+            return false;
+        }
+
+        return $this->friends()->whereKey($user->id)->exists();
     }
 }

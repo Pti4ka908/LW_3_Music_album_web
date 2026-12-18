@@ -52,30 +52,76 @@
 
                     <li class="nav-item">
                         <a
-                            class="nav-link {{ request()->routeIs('albums.create') ? 'active' : '' }}"
-                            href="{{ route('albums.create') }}"
+                            class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}"
+                            href="{{ route('users.index') }}"
                         >
-                            Добавить альбом
+                            Пользователи
                         </a>
                     </li>
 
-                    <li class="nav-item">
-                        <a
-                            class="nav-link {{ request()->routeIs('albums.trash') ? 'active' : '' }}"
-                            href="{{ route('albums.trash') }}"
-                        >
-                            Корзина
+                    @auth
+                        <li class="nav-item">
+                            <a
+                                class="nav-link {{ request()->routeIs('feed.index') ? 'active' : '' }}"
+                                href="{{ route('feed.index') }}"
+                            >
+                                Лента
+                            </a>
+                        </li>
 
-                            @if (($trashedCount ?? 0) > 0)
-                                <span class="badge text-bg-warning ms-1">{{ $trashedCount }}</span>
-                            @endif
-                        </a>
-                    </li>
+                        <li class="nav-item">
+                            <a
+                                class="nav-link {{ request()->routeIs('albums.create') ? 'active' : '' }}"
+                                href="{{ route('albums.create') }}"
+                            >
+                                Добавить альбом
+                            </a>
+                        </li>
+
+                        @if (auth()->user()->isAdmin())
+                            <li class="nav-item">
+                                <a
+                                    class="nav-link {{ request()->routeIs('albums.trash') ? 'active' : '' }}"
+                                    href="{{ route('albums.trash') }}"
+                                >
+                                    Корзина
+
+                                    @if (($trashedCount ?? 0) > 0)
+                                        <span class="badge text-bg-warning ms-1">{{ $trashedCount }}</span>
+                                    @endif
+                                </a>
+                            </li>
+                        @endif
+                    @endauth
                 </ul>
 
-                <button type="button" class="btn btn-accent btn-download">
-                    Загрузить
-                </button>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2 mb-lg-0">
+                    @auth
+                        <a class="nav-link text-light px-0" href="{{ route('profile.edit') }}">
+                            {{ auth()->user()->name }}
+
+                            @if (auth()->user()->isAdmin())
+                                <span class="badge text-bg-warning ms-1">админ</span>
+                            @endif
+                        </a>
+
+                        <form action="{{ route('logout') }}" method="POST">
+                            @csrf
+
+                            <button type="submit" class="btn btn-sm btn-outline-light">
+                                Выйти
+                            </button>
+                        </form>
+                    @else
+                        <a href="{{ route('login') }}" class="btn btn-sm btn-outline-light">
+                            Войти
+                        </a>
+
+                        <a href="{{ route('register') }}" class="btn btn-sm btn-accent">
+                            Регистрация
+                        </a>
+                    @endauth
+                </div>
 
             </div>
         </div>
@@ -125,34 +171,6 @@
 
         </div>
     </footer>
-
-    {{-- всплывающее уведомление кнопки загрузки --}}
-    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1200;">
-        <div
-            id="downloadToast"
-            class="toast"
-            role="alert"
-            aria-live="assertive"
-            aria-atomic="true"
-            data-bs-delay="3500"
-        >
-            <div class="toast-header">
-                <i class="fa-solid fa-compact-disc fa-spin text-warning me-2" aria-hidden="true"></i>
-                <strong class="me-auto">Загрузка</strong>
-
-                <button
-                    type="button"
-                    class="btn-close"
-                    data-bs-dismiss="toast"
-                    aria-label="Закрыть"
-                ></button>
-            </div>
-
-            <div class="toast-body">
-                Извините, в текущий момент этот функционал недоступен.
-            </div>
-        </div>
-    </div>
 
     <script src="{{ mix('js/app.js') }}" defer></script>
 

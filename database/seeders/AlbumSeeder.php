@@ -15,10 +15,19 @@ class AlbumSeeder extends Seeder
             return;
         }
 
-        foreach ($this->albums() as $data) {
+        // назначаем владельцев альбомов из числа демонстрационных пользователей
+        $userIds = \App\Models\User::orderBy('id')->pluck('id')->all();
+
+        if ($userIds === []) {
+            $this->call(UserSeeder::class);
+            $userIds = \App\Models\User::orderBy('id')->pluck('id')->all();
+        }
+
+        foreach ($this->albums() as $index => $data) {
             $imagePath = $this->makeCover($data['cover_seed']);
 
             $album = Album::create([
+                'user_id' => $userIds[$index % count($userIds)],
                 'type' => $data['type'],
                 'title' => $data['title'],
                 'artist' => $data['artist'],
@@ -118,6 +127,117 @@ class AlbumSeeder extends Seeder
                     ['track_number' => 1, 'title' => "Let's Stay Friends", 'duration_seconds' => 354, 'explicit' => false, 'availability_code' => 0],
                     ['track_number' => 2, 'title' => 'Crash on Me', 'duration_seconds' => 305, 'explicit' => true, 'availability_code' => 3],
                     ['track_number' => 3, 'title' => "Let's Stay Friends 2", 'duration_seconds' => 310, 'explicit' => false, 'availability_code' => 0],
+                ],
+            ],
+            [
+                'type' => 'LP Альбом',
+                'title' => 'Ночной эфир',
+                'artist' => 'Северный ветер',
+                'release_year' => 2021,
+                'genre' => 'Инди-рок',
+                'description' => 'Ночной инди-рок альбом с мягкими гитарами и атмосферой позднего радиоэфира.',
+                'interesting_fact' => 'Запись проходила ночью в студии на окраине города почти без дублей.',
+                'cover_seed' => 'night_air',
+                'tracks' => [
+                    ['track_number' => 1, 'title' => 'Первый эфир', 'duration_seconds' => 214, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 2, 'title' => 'Тихий город', 'duration_seconds' => 198, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 3, 'title' => 'Северный ветер', 'duration_seconds' => 232, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 4, 'title' => 'Огни', 'duration_seconds' => 187, 'explicit' => false, 'availability_code' => 2],
+                    ['track_number' => 5, 'title' => 'До рассвета', 'duration_seconds' => 251, 'explicit' => false, 'availability_code' => 0],
+                ],
+            ],
+            [
+                'type' => 'EP альбом',
+                'title' => 'Акустика',
+                'artist' => 'Мария Лебедева',
+                'release_year' => 2023,
+                'genre' => 'Фолк',
+                'description' => 'Небольшой акустический релиз с голосом, гитарой и минимальными аранжировками.',
+                'interesting_fact' => 'Все партии записаны за один день в загородном доме.',
+                'cover_seed' => 'acoustic',
+                'tracks' => [
+                    ['track_number' => 1, 'title' => 'Тихий вечер', 'duration_seconds' => 203, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 2, 'title' => 'Голос', 'duration_seconds' => 176, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 3, 'title' => 'В путь', 'duration_seconds' => 229, 'explicit' => false, 'availability_code' => 0],
+                ],
+            ],
+            [
+                'type' => 'LP Альбом',
+                'title' => 'Городские огни',
+                'artist' => 'Полночный экспресс',
+                'release_year' => 2020,
+                'genre' => 'Поп-рок',
+                'description' => 'Яркий поп-рок альбом о ночных поездках и больших городах.',
+                'interesting_fact' => 'Название группы придумали прямо во время первой репетиции.',
+                'cover_seed' => 'city_lights',
+                'tracks' => [
+                    ['track_number' => 1, 'title' => 'Город', 'duration_seconds' => 221, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 2, 'title' => 'Мост', 'duration_seconds' => 194, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 3, 'title' => 'Небо', 'duration_seconds' => 238, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 4, 'title' => 'Домой', 'duration_seconds' => 205, 'explicit' => false, 'availability_code' => 0],
+                ],
+            ],
+            [
+                'type' => 'Сингл',
+                'title' => 'Летний дождь',
+                'artist' => 'Дарья Козлова',
+                'release_year' => 2024,
+                'genre' => 'Поп',
+                'description' => 'Лёгкий поп-сингл о тёплом летнем дожде и новых встречах.',
+                'interesting_fact' => 'Песня была записана как подарок к выпускному вечеру.',
+                'cover_seed' => 'summer_rain',
+                'tracks' => [
+                    ['track_number' => 1, 'title' => 'Летний дождь', 'duration_seconds' => 189, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 2, 'title' => 'После дождя', 'duration_seconds' => 201, 'explicit' => false, 'availability_code' => 0],
+                ],
+            ],
+            [
+                'type' => 'LP Альбом',
+                'title' => 'Тишина',
+                'artist' => 'Виктор Петров',
+                'release_year' => 2019,
+                'genre' => 'Джаз',
+                'description' => 'Камерный джазовый альбом с фортепиано, контрабасом и приглушёнными барабанами.',
+                'interesting_fact' => 'Обложка снята в пустом концертном зале перед рассветом.',
+                'cover_seed' => 'silence',
+                'tracks' => [
+                    ['track_number' => 1, 'title' => 'Тишина', 'duration_seconds' => 284, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 2, 'title' => 'Рассвет', 'duration_seconds' => 246, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 3, 'title' => 'Эхо', 'duration_seconds' => 218, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 4, 'title' => 'Вечер', 'duration_seconds' => 263, 'explicit' => false, 'availability_code' => 0],
+                ],
+            ],
+            [
+                'type' => 'Сборник',
+                'title' => 'Лучшее',
+                'artist' => 'Вместе',
+                'release_year' => 2022,
+                'genre' => 'Рок',
+                'description' => 'Сборник лучших песен группы за десять лет совместной работы.',
+                'interesting_fact' => 'В сборник вошли как студийные записи, так и редкие концертные версии.',
+                'cover_seed' => 'best',
+                'tracks' => [
+                    ['track_number' => 1, 'title' => 'Вместе', 'duration_seconds' => 227, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 2, 'title' => 'Ветер', 'duration_seconds' => 209, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 3, 'title' => 'Дорога', 'duration_seconds' => 241, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 4, 'title' => 'Песня', 'duration_seconds' => 196, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 5, 'title' => 'Финал', 'duration_seconds' => 312, 'explicit' => false, 'availability_code' => 0],
+                ],
+            ],
+            [
+                'type' => 'Саундтрек',
+                'title' => 'Северное сияние',
+                'artist' => 'Оркестр Аврора',
+                'release_year' => 2025,
+                'genre' => 'Саундтрек',
+                'description' => 'Оркестровый саундтрек к документальному фильму о северных широтах.',
+                'interesting_fact' => 'Партии струнных записывали в большом зале с естественной акустикой.',
+                'cover_seed' => 'aurora',
+                'tracks' => [
+                    ['track_number' => 1, 'title' => 'Аврора', 'duration_seconds' => 298, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 2, 'title' => 'Полярная ночь', 'duration_seconds' => 265, 'explicit' => false, 'availability_code' => 0],
+                    ['track_number' => 3, 'title' => 'Льды', 'duration_seconds' => 244, 'explicit' => false, 'availability_code' => 5],
+                    ['track_number' => 4, 'title' => 'Возвращение', 'duration_seconds' => 276, 'explicit' => false, 'availability_code' => 0],
                 ],
             ],
         ];

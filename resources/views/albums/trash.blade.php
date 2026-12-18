@@ -32,9 +32,40 @@
 
     @else
 
-        <p class="text-secondary">
-            Удалённые альбомы остаются в базе, пока вы не удалите их навсегда.
-        </p>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <p class="text-secondary mb-0">
+                Удалённые альбомы остаются в базе, пока вы не удалите их навсегда.
+                Доступно действий: {{ $albums->count() }}.
+            </p>
+
+            <div class="d-flex flex-wrap gap-2 trash-bulk-actions">
+
+                <form action="{{ route('albums.restoreAll') }}" method="POST">
+                    @csrf
+                    @method('PATCH')
+
+                    <button type="submit" class="btn btn-accent">
+                        <i class="fa-solid fa-rotate-left me-1"></i>
+                        Восстановить всё
+                    </button>
+                </form>
+
+                <form
+                    action="{{ route('albums.forceDeleteAll') }}"
+                    method="POST"
+                    onsubmit="return confirm('Удалить все альбомы из корзины навсегда? Это действие нельзя отменить.');"
+                >
+                    @csrf
+                    @method('DELETE')
+
+                    <button type="submit" class="btn btn-outline-danger">
+                        <i class="fa-solid fa-trash me-1"></i>
+                        Удалить всё
+                    </button>
+                </form>
+
+            </div>
+        </div>
 
         <div class="card album-card">
 
@@ -46,6 +77,7 @@
                         <tr>
                             <th scope="col">Обложка</th>
                             <th scope="col">Альбом</th>
+                            <th scope="col">Владелец</th>
                             <th scope="col">Удалён</th>
                             <th scope="col" class="text-end">Действия</th>
                         </tr>
@@ -79,6 +111,16 @@
                                         · {{ $album->type }}
                                         · треков: {{ $album->tracks->count() }}
                                     </div>
+                                </td>
+
+                                <td class="small">
+                                    @if ($album->user)
+                                        <a href="{{ route('users.show', $album->user->username) }}">
+                                            {{ $album->user->name }}
+                                        </a>
+                                    @else
+                                        <span class="text-secondary">неизвестен</span>
+                                    @endif
                                 </td>
 
                                 <td class="small text-secondary">

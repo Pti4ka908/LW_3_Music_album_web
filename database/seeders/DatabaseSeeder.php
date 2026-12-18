@@ -6,9 +6,14 @@ use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    // запускаем сидер альбомов
+    // запускаем сидеры пользователей и альбомов
     public function run(): void
     {
-        $this->call(AlbumSeeder::class);
+        $this->call([
+            UserSeeder::class,
+            AlbumSeeder::class,
+            FriendshipSeeder::class,
+            CommentSeeder::class,
+        ]);
     }
 }

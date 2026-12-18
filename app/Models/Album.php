@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Gate;
 
 class Album extends Model
 {
@@ -63,6 +66,7 @@ class Album extends Model
 
     // поля, которые можно заполнять из формы
     protected $fillable = [
+        'user_id',
         'type',
         'title',
         'artist',
@@ -79,6 +83,33 @@ class Album extends Model
             'release_year' => 'integer',
             'deleted_at' => 'datetime',
         ];
+    }
+
+    // проверка прав на уровне модели через события Eloquent
+    protected static function booted(): void
+    {
+        static::updating(function (Album $album) {
+            self::ensureAllowed('update-album', $album, 'Недостаточно прав для редактирования альбома.');
+        });
+
+        static::deleting(function (Album $album) {
+            $ability = $album->isForceDeleting() ? 'force-delete-album' : 'delete-album';
+            self::ensureAllowed($ability, $album, 'Недостаточно прав для удаления альбома.');
+        });
+
+        static::restoring(function (Album $album) {
+            self::ensureAllowed('restore-album', $album, 'Недостаточно прав для восстановления альбома.');
+        });
+    }
+
+    // запрещаем действие, если пользователь не вошёл или не имеет права
+    private static function ensureAllowed(string $ability, Album $album, string $message): void
+    {
+        $user = auth()->user();
+
+        if ($user === null || Gate::forUser($user)->denies($ability, $album)) {
+            throw new AuthorizationException($message);
+        }
     }
 
     // убираем лишние пробелы в названии
@@ -120,10 +151,22 @@ class Album extends Model
         $this->attributes['release_year'] = (int) $value;
     }
 
+    // автор альбома
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     // у альбома много треков
     public function tracks(): HasMany
     {
         return $this->hasMany(Track::class)->orderBy('track_number');
+    }
+
+    // комментарии к альбому
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class)->orderByDesc('created_at');
     }
 
     // справка по типу релиза

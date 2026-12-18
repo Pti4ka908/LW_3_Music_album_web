@@ -10,8 +10,6 @@ return new class extends Migration
     {
         $tables = [
             'sessions',
-            'password_reset_tokens',
-            'users',
             'cache_locks',
             'cache',
             'job_batches',

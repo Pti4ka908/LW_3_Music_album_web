@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -26,15 +27,18 @@ class AlbumController extends Controller
     // текст ошибки для допустимых символов
     private const NAME_RULE_MESSAGE = 'должно начинаться с буквы (кириллица или латиница) или цифры и может содержать только буквы, цифры, пробел и символы . , - — – " \' ! : ? & ( ) $';
 
-    // список альбомов
+    // общий список альбомов всех пользователей
     public function index()
     {
-        $albums = Album::with('tracks')
+        $albums = Album::with(['tracks', 'user'])
+            ->withCount('comments')
             ->orderByDesc('release_year')
             ->orderBy('title')
             ->get();
 
-        return view('albums.index', compact('albums'));
+        $friendIds = $this->friendIds();
+
+        return view('albums.index', compact('albums', 'friendIds'));
     }
 
     // форма добавления
@@ -49,6 +53,7 @@ class AlbumController extends Controller
         $validated = $this->validateAlbum($request);
 
         $attributes = $this->albumAttributes($validated, $request);
+        $attributes['user_id'] = $request->user()->id;
         $tracks = $this->normalizeTracks($validated['tracks']);
 
         $storedImagePath = null;
@@ -81,15 +86,19 @@ class AlbumController extends Controller
     // подробная страница альбома
     public function show(string $id)
     {
-        $album = Album::with('tracks')->findOrFail($id);
+        $album = Album::with(['tracks', 'user', 'comments.user'])->findOrFail($id);
 
-        return view('albums.show', compact('album'));
+        $friendIds = $this->friendIds();
+
+        return view('albums.show', compact('album', 'friendIds'));
     }
 
     // форма редактирования
     public function edit(string $id)
     {
         $album = Album::with('tracks')->findOrFail($id);
+
+        Gate::authorize('update-album', $album);
 
         return view('albums.edit', $this->formData($album));
     }
@@ -98,6 +107,8 @@ class AlbumController extends Controller
     public function update(Request $request, string $id)
     {
         $album = Album::findOrFail($id);
+
+        Gate::authorize('update-album', $album);
 
         $validated = $this->validateAlbum($request, $album->id);
 
@@ -148,6 +159,9 @@ class AlbumController extends Controller
     public function destroy(string $id)
     {
         $album = Album::findOrFail($id);
+
+        Gate::authorize('delete-album', $album);
+
         $album->delete();
 
         return redirect()
@@ -158,8 +172,10 @@ class AlbumController extends Controller
     // список удалённых альбомов
     public function trash()
     {
+        Gate::authorize('manage-trash');
+
         $albums = Album::onlyTrashed()
-            ->with('tracks')
+            ->with(['tracks', 'user'])
             ->orderByDesc('deleted_at')
             ->get();
 
@@ -169,12 +185,36 @@ class AlbumController extends Controller
     // восстановление альбома из корзины
     public function restore(string $id)
     {
+        Gate::authorize('manage-trash');
+
         $album = Album::onlyTrashed()->findOrFail($id);
+
+        Gate::authorize('restore-album', $album);
+
         $album->restore();
 
         return redirect()
             ->route('albums.trash')
             ->with('success', 'Альбом восстановлен.');
+    }
+
+    // восстановление всех альбомов из корзины
+    public function restoreAll()
+    {
+        Gate::authorize('manage-trash');
+
+        $albums = Album::onlyTrashed()->get();
+        $count = 0;
+
+        foreach ($albums as $album) {
+            Gate::authorize('restore-album', $album);
+            $album->restore();
+            $count++;
+        }
+
+        return redirect()
+            ->route('albums.trash')
+            ->with('success', $count > 0 ? "Восстановлено альбомов: {$count}." : 'Корзина уже пуста.');
     }
 
     // проверка дубликата при вводе в форме
@@ -197,19 +237,47 @@ class AlbumController extends Controller
     // окончательное удаление альбома
     public function forceDelete(string $id)
     {
+        Gate::authorize('manage-trash');
+
         $album = Album::onlyTrashed()->findOrFail($id);
+
+        Gate::authorize('force-delete-album', $album);
 
         // удаляем обложку, чтобы не оставлять мусор в storage
         if ($album->image_path) {
             Storage::disk('public')->delete($album->image_path);
         }
 
-        // треки удалятся каскадом на уровне базы
+        // треки и комментарии удалятся каскадом на уровне базы
         $album->forceDelete();
 
         return redirect()
             ->route('albums.trash')
             ->with('success', 'Альбом удалён навсегда.');
+    }
+
+    // окончательное удаление всех альбомов из корзины
+    public function forceDeleteAll()
+    {
+        Gate::authorize('manage-trash');
+
+        $albums = Album::onlyTrashed()->get();
+        $count = 0;
+
+        foreach ($albums as $album) {
+            Gate::authorize('force-delete-album', $album);
+
+            if ($album->image_path) {
+                Storage::disk('public')->delete($album->image_path);
+            }
+
+            $album->forceDelete();
+            $count++;
+        }
+
+        return redirect()
+            ->route('albums.trash')
+            ->with('success', $count > 0 ? "Удалено альбомов навсегда: {$count}." : 'Корзина уже пуста.');
     }
 
     // данные для формы
@@ -261,7 +329,8 @@ class AlbumController extends Controller
                 'max:5120',
             ],
             'tracks' => ['required', 'array', 'min:1', 'max:50'],
-            'tracks.*.title' => ['required', 'string', 'min:2', 'max:200', 'regex:' . self::NAME_PATTERN],
+            // различие регистра в названии трека учитывается
+            'tracks.*.title' => ['required', 'string', 'min:2', 'max:200', 'regex:' . self::NAME_PATTERN, 'distinct'],
             'tracks.*.duration_seconds' => ['required', 'integer', 'min:1', 'max:7200'],
             'tracks.*.explicit' => ['sometimes', 'boolean'],
             'tracks.*.availability_code' => [
@@ -302,6 +371,7 @@ class AlbumController extends Controller
             'tracks.*.title.min' => 'Название трека должно содержать минимум 2 символа.',
             'tracks.*.title.regex' => 'Название трека ' . self::NAME_RULE_MESSAGE . '.',
             'tracks.*.title.max' => 'Название трека не должно быть длиннее 200 символов.',
+            'tracks.*.title.distinct' => 'Название трека с таким написанием уже есть в этом альбоме.',
             'tracks.*.duration_seconds.required' => 'Укажите длительность трека.',
             'tracks.*.duration_seconds.integer' => 'Длительность должна быть числом.',
             'tracks.*.duration_seconds.min' => 'Длительность должна быть больше нуля.',
@@ -363,7 +433,10 @@ class AlbumController extends Controller
         }
 
         foreach ($tracks as $index => $track) {
-            $tracks[$index]['title'] = $this->trimOrNull($track['title'] ?? null);
+            $trackTitle = $this->trimOrNull($track['title'] ?? null);
+            $tracks[$index]['title'] = $trackTitle === null
+                ? null
+                : (preg_replace('/\s+/u', ' ', $trackTitle) ?? $trackTitle);
         }
 
         $request->merge(['tracks' => $tracks]);

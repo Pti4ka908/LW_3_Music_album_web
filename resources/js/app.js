@@ -35,23 +35,74 @@ document.addEventListener('DOMContentLoaded', function () {
     initImageField();
     initTrackRows();
     initFormValidation();
-    initDownloadToast();
+    initCommentForm();
+    initRickrollVideo();
 });
 
-// показываем уведомление при нажатии на кнопку загрузки
-function initDownloadToast() {
-    const toastElement = document.getElementById('downloadToast');
+// запускаем видео при открытии и останавливаем при закрытии окна
+function initRickrollVideo() {
+    const modal = document.getElementById('forgotPasswordModal');
+    const video = modal?.querySelector('video');
 
-    if (!toastElement) {
+    if (!modal || !video) {
         return;
     }
 
-    const toast = new bootstrap.Toast(toastElement);
+    modal.addEventListener('show.bs.modal', function () {
+        video.play().catch(function () {});
+    });
 
-    document.querySelectorAll('.btn-download').forEach(function (button) {
-        button.addEventListener('click', function () {
-            toast.show();
-        });
+    modal.addEventListener('hidden.bs.modal', function () {
+        video.pause();
+        video.currentTime = 0;
+    });
+}
+
+// проверка формы комментария перед отправкой
+function initCommentForm() {
+    const form = document.querySelector('[data-comment-form]');
+
+    if (!form) {
+        return;
+    }
+
+    const input = form.querySelector('[data-comment-input]');
+    const feedback = form.querySelector('[data-comment-error]');
+
+    if (!input || !feedback) {
+        return;
+    }
+
+    function validate() {
+        const text = input.value.trim();
+        let message = '';
+
+        if (text === '') {
+            message = 'Напишите текст комментария';
+        } else if (text.length < 2) {
+            message = 'Комментарий должен содержать минимум 2 символа';
+        } else if (text.length > 500) {
+            message = 'Комментарий не должен быть длиннее 500 символов';
+        } else if (!TEXT_START_PATTERN.test(text)) {
+            message = 'Комментарий должен начинаться с буквы (кириллица или латиница) или цифры';
+        }
+
+        input.classList.toggle('is-invalid', message !== '');
+        feedback.textContent = message;
+        feedback.classList.toggle('d-block', message !== '');
+
+        return message === '';
+    }
+
+    input.addEventListener('input', validate);
+    input.addEventListener('blur', validate);
+
+    form.addEventListener('submit', function (event) {
+        if (!validate()) {
+            event.preventDefault();
+            input.focus();
+            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     });
 }
 
@@ -245,6 +296,20 @@ function initTrackRows() {
             message = nameError(value, 'Название трека');
         }
 
+        if (message === '' && value !== '') {
+            // const normalized = value.replace(/\s+/g, ' ').toLocaleLowerCase();
+            const normalized = value.replace(/\s+/g, ' ');
+            const duplicates = Array.from(container.querySelectorAll('[data-track-title]'))
+                .filter(function (titleInput) {
+                    // titleInput.value приводить к нижнему регистру нельзя: регистр учитывается
+                    return titleInput.value.trim().replace(/\s+/g, ' ') === normalized;
+                });
+
+            if (duplicates.length > 1) {
+                message = 'Название трека должно быть уникальным в рамках альбома';
+            }
+        }
+
         setRowError(row, input, input, 'track_title', message);
 
         return message === '';
@@ -282,6 +347,7 @@ function initTrackRows() {
 
         button.closest('.track-row').remove();
         renumber();
+        container.querySelectorAll('.track-row').forEach(validateTitle);
     });
 
     container.addEventListener('input', function (event) {
@@ -296,7 +362,7 @@ function initTrackRows() {
         }
 
         if (event.target.matches('[data-track-title]')) {
-            validateTitle(row);
+            container.querySelectorAll('.track-row').forEach(validateTitle);
         }
     });
 

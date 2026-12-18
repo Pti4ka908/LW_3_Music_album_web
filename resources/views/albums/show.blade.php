@@ -4,6 +4,14 @@
 
 @section('content')
 
+    @php
+        $friendIdsInt = array_map('intval', $friendIds ?? []);
+        $creator = $album->user;
+        $creatorIsFriend = $creator !== null
+            && auth()->check()
+            && in_array((int) $creator->id, $friendIdsInt, true);
+    @endphp
+
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
 
         <h1 class="mb-0">Информация об альбоме</h1>
@@ -60,6 +68,21 @@
                     <h3 class="h4 text-secondary mb-3">
                         {{ $album->artist }}
                     </h3>
+
+                    <p>
+                        <strong>Добавил(а):</strong>
+
+                        @if ($creator)
+                            <a
+                                href="{{ route('users.show', $creator->username) }}"
+                                class="author-link {{ $creatorIsFriend ? 'friend-link' : '' }}"
+                            >
+                                {{ $creator->name }}
+                            </a>
+                        @else
+                            <span class="text-secondary">неизвестный пользователь</span>
+                        @endif
+                    </p>
 
                     <p>
                         <strong>Год выпуска:</strong>
@@ -209,28 +232,154 @@
         </div>
     </div>
 
+    {{-- комментарии --}}
+    <div class="card album-card mb-4" id="comments">
+        <div class="card-body">
+
+            <h2 class="h4 mb-4">
+                <i class="fa-solid fa-comments text-warning me-2"></i>
+                Комментарии ({{ $album->comments->count() }})
+            </h2>
+
+            @if ($album->comments->isEmpty())
+
+                <p class="text-secondary">
+                    Комментариев пока нет. Будьте первым!
+                </p>
+
+            @else
+
+                <div class="comments-list mb-4">
+
+                    @foreach ($album->comments as $comment)
+
+                        @php
+                            $commentUser = $comment->user;
+                            $commentIsFriend = $commentUser !== null
+                                && auth()->check()
+                                && in_array((int) $commentUser->id, $friendIdsInt, true);
+                        @endphp
+
+                        <article class="comment-item p-3 rounded mb-3 {{ $commentIsFriend ? 'friend-comment' : '' }}">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                                <div>
+                                    @if ($commentUser)
+                                        <a
+                                            href="{{ route('users.show', $commentUser->username) }}"
+                                            class="author-link {{ $commentIsFriend ? 'friend-link' : '' }}"
+                                        >
+                                            {{ $commentUser->name }}
+                                        </a>
+                                    @else
+                                        <span class="text-secondary">Неизвестный пользователь</span>
+                                    @endif
+
+                                    @if ($commentIsFriend)
+                                        <span class="badge text-bg-success ms-1">друг</span>
+                                    @endif
+
+                                    @if (auth()->check() && (int) auth()->id() === (int) $comment->user_id)
+                                        <span class="badge text-bg-secondary ms-1">вы</span>
+                                    @endif
+                                </div>
+
+                                <time class="small text-secondary" datetime="{{ $comment->created_at?->toIso8601String() }}">
+                                    {{ $comment->created_at?->format('d.m.Y H:i') }}
+                                </time>
+                            </div>
+
+                            <p class="mb-0 text-break">{{ $comment->body }}</p>
+                        </article>
+
+                    @endforeach
+
+                </div>
+
+            @endif
+
+            @auth
+
+                <form
+                    action="{{ route('comments.store', $album) }}"
+                    method="POST"
+                    class="comment-form"
+                    data-comment-form
+                    novalidate
+                >
+                    @csrf
+
+                    <div class="mb-3">
+                        <label for="commentBody" class="form-label">Оставить комментарий</label>
+
+                        <textarea
+                            id="commentBody"
+                            name="body"
+                            class="form-control @error('body') is-invalid @enderror"
+                            rows="3"
+                            minlength="2"
+                            maxlength="500"
+                            required
+                            data-comment-input
+                            placeholder="Напишите комментарий к альбому"
+                        >{{ old('body') }}</textarea>
+
+                        <div class="invalid-feedback @error('body') d-block @enderror" data-comment-error>
+                            @error('body')
+                                {{ $message }}
+                            @enderror
+                        </div>
+
+                        <div class="form-text">
+                            От 2 до 500 символов. Первый символ — буква или цифра.
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-accent">
+                        <i class="fa-solid fa-paper-plane me-1"></i>
+                        Отправить
+                    </button>
+                </form>
+
+            @else
+
+                <p class="mb-0 text-secondary">
+                    <a href="{{ route('login') }}">Войдите</a>
+                    или
+                    <a href="{{ route('register') }}">зарегистрируйтесь</a>,
+                    чтобы оставить комментарий.
+                </p>
+
+            @endauth
+
+        </div>
+    </div>
+
     {{-- действия с альбомом --}}
     <div class="d-flex flex-wrap gap-2 mb-5">
 
-        <a href="{{ route('albums.edit', $album) }}" class="btn btn-accent">
-            <i class="fa-solid fa-pen me-1"></i>
-            Редактировать
-        </a>
+        @can('update-album', $album)
+            <a href="{{ route('albums.edit', $album) }}" class="btn btn-accent">
+                <i class="fa-solid fa-pen me-1"></i>
+                Редактировать
+            </a>
+        @endcan
 
-        <form
-            action="{{ route('albums.destroy', $album) }}"
-            method="POST"
-            onsubmit="return confirm('Удалить этот альбом?');"
-        >
-            @csrf
-            @method('DELETE')
+        @can('delete-album', $album)
+            <form
+                action="{{ route('albums.destroy', $album) }}"
+                method="POST"
+                onsubmit="return confirm('Удалить этот альбом?');"
+            >
+                @csrf
+                @method('DELETE')
 
-            <button type="submit" class="btn btn-outline-danger">
-                <i class="fa-solid fa-trash me-1"></i>
-                Удалить
-            </button>
+                <button type="submit" class="btn btn-outline-danger">
+                    <i class="fa-solid fa-trash me-1"></i>
+                    Удалить
+                </button>
 
-        </form>
+            </form>
+        @endcan
 
         <a href="{{ route('albums.index') }}" class="btn btn-outline-light">
             Назад
