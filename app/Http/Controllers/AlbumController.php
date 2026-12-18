@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Album;
+use App\Models\Comment;
 use App\Models\Track;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -179,7 +180,16 @@ class AlbumController extends Controller
             ->orderByDesc('deleted_at')
             ->get();
 
-        return view('albums.trash', compact('albums'));
+        $trashedComments = Comment::onlyTrashed()
+            ->with([
+                'user',
+                'album' => fn ($query) => $query->withTrashed(),
+            ])
+            ->orderByDesc('deleted_at')
+            ->get();
+        $activeTab = request()->query('tab') === 'comments' ? 'comments' : 'albums';
+
+        return view('albums.trash', compact('albums', 'trashedComments', 'activeTab'));
     }
 
     // восстановление альбома из корзины

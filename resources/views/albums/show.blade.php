@@ -292,13 +292,13 @@
                                         <form
                                             action="{{ route('comments.destroy', $comment) }}"
                                             method="POST"
-                                            onsubmit="return confirm('Удалить этот комментарий?')"
+                                            onsubmit="return confirm('Переместить этот комментарий в корзину?')"
                                         >
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger">
                                                 <i class="fa-solid fa-trash me-1"></i>
-                                                Удалить
+                                                В корзину
                                             </button>
                                         </form>
                                     @endcan
