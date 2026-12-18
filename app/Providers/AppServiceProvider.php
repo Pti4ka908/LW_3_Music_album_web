@@ -30,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
             'albums:write' => 'Создание и изменение альбомов',
             'tracks:read' => 'Просмотр треков',
             'tracks:write' => 'Добавление и изменение треков',
+            'comments:read' => 'Просмотр комментариев',
+            'comments:write' => 'Добавление и изменение своих комментариев',
         ]);
         Passport::tokensExpireIn(now()->addDays(30));
 
@@ -56,6 +58,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('delete-comment', function (User $user, Comment $comment) {
+            return $user->isAdmin() || (int) $comment->user_id === (int) $user->id;
+        });
+
+        Gate::define('update-comment', function (User $user, Comment $comment) {
             return $user->isAdmin() || (int) $comment->user_id === (int) $user->id;
         });
 

@@ -11,10 +11,8 @@ use Illuminate\Support\Facades\Route;
 // главная страница ведёт к общему списку альбомов
 Route::redirect('/', '/albums');
 
-// общий список альбомов и профили пользователей доступны всем
+// общая страница альбомов доступна всем
 Route::get('albums', [AlbumController::class, 'index'])->name('albums.index');
-Route::get('users', [UserController::class, 'index'])->name('users.index');
-Route::get('users/{user:username}', [UserController::class, 'show'])->name('users.show');
 
 require __DIR__ . '/auth.php';
 
@@ -26,6 +24,10 @@ Route::middleware('auth')->group(function () {
     Route::patch('profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
     Route::post('profile/api-tokens', [ProfileController::class, 'createApiToken'])->name('profile.apiTokens.store');
     Route::delete('profile/api-tokens/{tokenId}', [ProfileController::class, 'revokeApiToken'])->name('profile.apiTokens.destroy');
+
+    // пользователи
+    Route::get('users', [UserController::class, 'index'])->name('users.index');
+    Route::get('users/{user:username}', [UserController::class, 'show'])->name('users.show');
 
     // лента друзей
     Route::get('feed', [FeedController::class, 'index'])->name('feed.index');

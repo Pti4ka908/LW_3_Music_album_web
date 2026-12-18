@@ -24,6 +24,7 @@
 - Миграция `2026_12_19_000003_add_user_id_to_albums_table.php`: в таблицу `albums` добавлен внешний ключ `user_id` для связи с `users` (`nullable`, при удалении пользователя обнуляется)
 - Установлен пакет Laravel Breeze (в `composer.json` и `composer.lock`); реализованы маршруты `/login` и `/register`, контроллеры входа и регистрации в `app/Http/Controllers/Auth/`, формы в `resources/views/auth/`
 - Миграция `2026_12_19_000001_create_users_table.php` создаёт таблицу `users`; миграция `2026_12_19_000002_add_username_and_is_admin_to_users_table.php` добавляет `username` (уникальный) и флаг `is_admin` (boolean, по умолчанию `false`)
+- На форме входа работает флажок «Запомнить меня»: Laravel получает его как параметр `Auth::attempt`, устанавливает remember-cookie и использует `users.remember_token` для автоматического входа после окончания обычной сессии (стандартный срок cookie Laravel — 576 000 минут, около 400 дней)
 - Администратор включён в локальной базе через `php artisan tinker` (`users.is_admin = true`); сидер создаёт 7 пользователей и распределяет между ними 12 альбомов
 - Для каждого пользователя выводится связанный список его альбомов по адресу `/users/{username}`; связь с формой идёт через `username`, а не через ID пользователя (`UserController@show`, маршрут `users.show`)
 - Отдельная страница `/users` со списком всех пользователей и навигацией по их альбомам (`UserController@index`, `resources/views/users/index.blade.php`)
@@ -57,6 +58,8 @@
 - API-маршруты находятся в `routes/api.php` и требуют действующий токен. Для чтения и записи используются отдельные OAuth2 scopes.
 - Альбомы: `GET /api/albums`, `GET /api/albums/{id}`, `POST /api/albums`, `PUT /api/albums/{id}`.
 - Треки: `GET /api/tracks`, `GET /api/tracks/{id}`, `GET /api/albums/{id}/tracks`, `POST /api/albums/{id}/tracks`, `PUT /api/albums/{id}/tracks/{trackId}`.
+- Комментарии: `GET /api/comments`, `GET /api/comments/{id}`, `GET /api/albums/{id}/comments`, `POST /api/albums/{id}/comments`, `PUT /api/comments/{id}`; изменение доступно автору комментария или администратору.
+- Подробные готовые примеры OAuth2-авторизации и запросов (PowerShell с UTF-8 и cURL): [`API_ПРИМЕРЫ.md`](API_ПРИМЕРЫ.md).
 - При выдаче трека добавляется краткая информация о его альбоме и отдельное поле `is_friend`: является ли владелец альбома другом пользователя, чей токен использован. Альбомы также включают связанные треки и этот признак.
 - При создании альбома владелец назначается по токену, а редактировать альбомы и их треки может только владелец или администратор.
 - Добавлены тесты авторизации, OAuth2 scopes, CRUD по API, связанного вывода альбома/треков и признака дружбы.
@@ -67,7 +70,8 @@
 
 | Действие | Гость | Авторизованный пользователь | Владелец объекта | Администратор |
 |---|---|---|---|---|
-| Общая страница альбомов `/albums`, страница альбома, `/users`, профиль `/users/{username}` | Да | Да | Да | Да |
+| Общая страница и страницы альбомов `/albums`, `/albums/{id}` | Да | Да | Да | Да |
+| Список пользователей `/users` и профили `/users/{username}` | Нет | Да | Да | Да |
 | Просмотр удалённых альбомов в профиле пользователя | Нет | Нет | Нет | Да |
 | Регистрация и вход `/register`, `/login` | Да | Нет (только после выхода) | Нет | Нет |
 | Создание альбома | Нет | Да | Да | Да |
@@ -82,7 +86,7 @@
 
 Где реализовано разделение ролей и проверка прав:
 
-- `app/Providers/AppServiceProvider.php` — определения Gates (`update-album`, `delete-album`, `restore-album`, `force-delete-album`, `manage-trash`), проверяющих владельца или `is_admin`; там же счётчик корзины для администратора
+- `app/Providers/AppServiceProvider.php` — определения Gates (`update-album`, `delete-album`, `restore-album`, `force-delete-album`, `manage-trash`, `delete-comment`, `update-comment`), проверяющих владельца или `is_admin`; там же счётчик корзины для администратора
 - `app/Models/Album.php` — проверка прав на уровне модели через события Eloquent `updating`, `deleting`, `restoring` (метод `ensureAllowed()`, исключение `AuthorizationException` при отсутствии входа или прав)
 - `app/Models/User.php` — метод `isAdmin()`, проверка дружбы `isFriendsWith()`, cast пароля `hashed`
 - `app/Http/Controllers/AlbumController.php` — `Gate::authorize()` в `edit`, `update`, `destroy`, `trash`, `restore`, `restoreAll`, `forceDelete`, `forceDeleteAll`; запись `user_id` текущего пользователя в `store`; фильтрация удалённых альбомов для администратора
@@ -121,8 +125,8 @@
 - Количество комментариев показано в карточке альбома рядом со строкой автора
 - Вместо восстановления пароля — карточка «Вспоминай» с приложенным MP4-видео (появляется и воспроизводится по кнопке «Забыли пароль?»)
 - Сидер: 7 пользователей (администратор и шесть обычных пользователей), 12 альбомов с обложками, 4 взаимные дружеские пары и 9 комментариев от администратора, друзей и пользователя без друзей; повторный запуск сидеров не создаёт дубликаты
-- В базе данных только необходимые таблицы: `albums`, `tracks`, `users`, `comments`, `friendships` и служебная `migrations`; лишние таблицы каркаса не создаются
-- Автотесты PHPUnit (`php artisan test`): 63 теста, 423 проверки
+- В базе данных хранятся таблицы альбомов, треков, пользователей, комментариев, друзей и OAuth2 Passport (`oauth_*`), а также служебная `migrations`
+- Автотесты PHPUnit запускаются командой `php artisan test`
 
 ## Правила валидации
 
@@ -208,15 +212,16 @@
 2. Установить JS-зависимости:
    `npm install`
 3. Создать файл настроек `.env` из шаблона `.env.example`:
-   - Windows PowerShell: `Copy-Item .env.example .env`
-   - Linux/macOS: `cp .env.example .env`
+   - Windows PowerShell: `if (-not (Test-Path .env)) { Copy-Item .env.example .env }`
+   - Linux/macOS: `test -f .env || cp .env.example .env`
 4. Сгенерировать ключ приложения:
    `php artisan key:generate`
 5. Создать пустой файл базы данных SQLite `database/database.sqlite`:
-   - Windows PowerShell: `New-Item database/database.sqlite -ItemType File -Force`
+   - Windows PowerShell: `if (-not (Test-Path database/database.sqlite)) { New-Item database/database.sqlite -ItemType File }`
    - Linux/macOS: `touch database/database.sqlite`
 6. Создать таблицы и заполнить базу: 7 пользователей, 12 альбомов с обложками, комментарии и демонстрационные дружеские связи:
    `php artisan migrate:fresh --seed`
+   Внимание: `migrate:fresh` удаляет все таблицы и данные текущей базы и создаёт их заново.
 7. Настроить Passport: создать ключи OAuth2, выполнить его миграции (если остались) и создать personal access client:
    `php artisan passport:install`
 8. Создать ссылку на папку с обложками (если ссылки `public/storage` ещё нет):

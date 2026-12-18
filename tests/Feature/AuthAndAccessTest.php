@@ -205,8 +205,8 @@ class AuthAndAccessTest extends TestCase
         $album = $this->makeAlbum($owner);
 
         $this->get('/albums')->assertOk()->assertSee($album->title)->assertDontSee('Загрузить');
-        $this->get('/users')->assertOk()->assertSee($owner->name);
-        $this->get('/users/owner')->assertOk()->assertSee($album->title);
+        $this->get('/users')->assertRedirect('/login');
+        $this->get('/users/owner')->assertRedirect('/login');
         $this->get('/albums/' . $album->id)->assertOk();
 
         $this->get('/albums/create')->assertRedirect('/login');
@@ -254,18 +254,18 @@ class AuthAndAccessTest extends TestCase
         $this->makeAlbum($alice, 'Альбом Алисы');
         $this->makeAlbum($boris, 'Альбом Бориса');
 
-        $this->get('/users')
+        $this->actingAs($alice)->get('/users')
             ->assertOk()
             ->assertSee(route('users.show', 'alice'), false)
             ->assertSee(route('users.show', 'boris'), false)
             ->assertDontSee('/users/' . $alice->id . '"', false);
 
-        $this->get('/users/alice')
+        $this->actingAs($alice)->get('/users/alice')
             ->assertOk()
             ->assertSee('Альбом Алисы')
             ->assertDontSee('Альбом Бориса');
 
-        $this->get('/users/' . $alice->id)->assertNotFound();
+        $this->actingAs($alice)->get('/users/' . $alice->id)->assertNotFound();
     }
 
     public function test_only_owner_or_admin_can_edit_and_soft_delete_album(): void
@@ -361,6 +361,7 @@ class AuthAndAccessTest extends TestCase
     public function test_admin_sees_deleted_albums_in_user_profile_but_other_users_do_not(): void
     {
         $owner = User::factory()->create(['username' => 'owner']);
+        $other = User::factory()->create(['username' => 'other']);
         $admin = User::factory()->create(['username' => 'adminer', 'is_admin' => true]);
         $album = $this->makeAlbum($owner, 'Удалённый альбом владельца');
 
@@ -372,11 +373,12 @@ class AuthAndAccessTest extends TestCase
             ->assertSee('В корзине')
             ->assertSee('Восстановить');
 
-        auth()->logout();
-
-        $this->get('/users/owner')
+        $this->actingAs($other)->get('/users/owner')
             ->assertOk()
             ->assertDontSee('Удалённый альбом владельца');
+
+        auth()->logout();
+        $this->get('/users/owner')->assertRedirect('/login');
     }
 
     public function test_admin_trash_bulk_restore_and_bulk_force_delete(): void

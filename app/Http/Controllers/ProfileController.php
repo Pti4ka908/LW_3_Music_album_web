@@ -16,9 +16,9 @@ class ProfileController extends Controller
         return view('profile.edit', [
             'user' => $request->user(),
             'apiTokens' => $request->user()->tokens()->orderByDesc('created_at')->get(),
+            'friends' => $request->user()->friends()->orderBy('name')->get(),
         ]);
     }
-
     // создание персонального OAuth2-токена; полный токен показывается один раз
     public function createApiToken(Request $request): RedirectResponse
     {
@@ -35,6 +35,8 @@ class ProfileController extends Controller
             'albums:write',
             'tracks:read',
             'tracks:write',
+            'comments:read',
+            'comments:write',
         ]);
 
         return redirect()

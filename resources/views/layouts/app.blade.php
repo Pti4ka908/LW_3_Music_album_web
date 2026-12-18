@@ -49,7 +49,7 @@
                             Главная
                         </a>
                     </li>
-
+                    @auth
                     <li class="nav-item">
                         <a
                             class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}"
@@ -58,7 +58,7 @@
                             Пользователи
                         </a>
                     </li>
-
+                    @endauth
                     @auth
                         <li class="nav-item">
                             <a

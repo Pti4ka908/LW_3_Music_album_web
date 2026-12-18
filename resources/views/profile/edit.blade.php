@@ -109,7 +109,43 @@
                 </div>
             </div>
         </div>
+        <div class="col-12">
+            <div class="card album-card">
+                <div class="card-body">
+                    <h2 class="h4 mb-3">
+                        Мои друзья
+                        <span class="badge text-bg-secondary">{{ $friends->count() }}</span>
+                    </h2>
 
+                    @forelse ($friends as $friend)
+                        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <div>
+                                <a href="{{ route('users.show', $friend->username) }}"
+                                class="text-decoration-none text-light fw-semibold">
+                                    {{ $friend->name }}
+                                </a>
+
+                                <div class="small text-secondary">
+                                    &#64;{{ $friend->username }}
+                                </div>
+                            </div>
+
+                            @if ($friend->isAdmin())
+                                <span class="badge text-bg-warning">админ</span>
+                            @endif
+                        </div>
+                    @empty
+                        <p class="text-secondary mb-0">
+                            У вас пока нет друзей.
+                        </p>
+                    @endforelse
+
+                    <a href="{{ route('users.index') }}" class="btn btn-sm btn-outline-light mt-3">
+                        Найти пользователей
+                    </a>
+                </div>
+            </div>
+        </div>
         <div class="col-12 col-lg-6">
 
             <div class="card album-card h-100">
