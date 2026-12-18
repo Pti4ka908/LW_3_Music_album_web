@@ -23,6 +23,93 @@
 
     <div class="row g-4">
 
+        <div class="col-12">
+            <div class="card album-card">
+                <div class="card-body">
+                    <h2 class="h4 mb-2">OAuth2 / REST API</h2>
+                    <p class="text-secondary">
+                        Создайте персональный токен для API-запросов. Секрет показывается только сразу после создания.
+                        Токен действует 30 дней.
+                    </p>
+
+                    @if (session('apiToken'))
+                        <div class="alert alert-warning" role="alert">
+                            <strong>Скопируйте токен сейчас — позже его нельзя будет посмотреть.</strong>
+                            <code class="d-block text-break mt-2">{{ session('apiToken') }}</code>
+                        </div>
+                    @endif
+
+                    <form action="{{ route('profile.apiTokens.store') }}" method="POST" class="row g-2 align-items-end mb-4">
+                        @csrf
+                        <div class="col-12 col-md-6">
+                            <label for="token_name" class="form-label">Название токена *</label>
+                            <input
+                                type="text"
+                                id="token_name"
+                                name="token_name"
+                                class="form-control @error('token_name') is-invalid @enderror"
+                                minlength="2"
+                                maxlength="100"
+                                required
+                            >
+                            @error('token_name')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-accent">Создать токен</button>
+                        </div>
+                    </form>
+
+                    <p class="small text-secondary">
+                        Для запросов передавайте заголовок
+                        <code>Authorization: Bearer ВАШ_ТОКЕН</code>.
+                        API доступен по адресу <code>{{ url('/api') }}</code>.
+                    </p>
+
+                    @if ($apiTokens->isNotEmpty())
+                        <h3 class="h5 mt-4">Мои токены</h3>
+                        <div class="table-responsive">
+                            <table class="table table-dark table-striped align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Название</th>
+                                        <th>Создан</th>
+                                        <th>Последнее использование</th>
+                                        <th>Истекает</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($apiTokens as $apiToken)
+                                        <tr>
+                                            <td>{{ $apiToken->name }}</td>
+                                            <td>{{ $apiToken->created_at?->format('d.m.Y H:i') }}</td>
+                                            <td>{{ $apiToken->last_used_at?->format('d.m.Y H:i') ?? 'ещё не использовался' }}</td>
+                                            <td>{{ $apiToken->expires_at?->format('d.m.Y H:i') ?? 'без срока' }}</td>
+                                            <td>
+                                                @if (!$apiToken->revoked)
+                                                    <form action="{{ route('profile.apiTokens.destroy', $apiToken->id) }}" method="POST">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                            Отозвать
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <span class="badge text-bg-secondary">отозван</span>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
         <div class="col-12 col-lg-6">
 
             <div class="card album-card h-100">

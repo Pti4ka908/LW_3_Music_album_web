@@ -15,7 +15,43 @@ class ProfileController extends Controller
     {
         return view('profile.edit', [
             'user' => $request->user(),
+            'apiTokens' => $request->user()->tokens()->orderByDesc('created_at')->get(),
         ]);
+    }
+
+    // создание персонального OAuth2-токена; полный токен показывается один раз
+    public function createApiToken(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'token_name' => ['required', 'string', 'min:2', 'max:100'],
+        ], [
+            'token_name.required' => 'Укажите название токена.',
+            'token_name.min' => 'Название токена должно содержать минимум 2 символа.',
+            'token_name.max' => 'Название токена не должно быть длиннее 100 символов.',
+        ]);
+
+        $token = $request->user()->createToken($validated['token_name'], [
+            'albums:read',
+            'albums:write',
+            'tracks:read',
+            'tracks:write',
+        ]);
+
+        return redirect()
+            ->route('profile.edit')
+            ->with('apiToken', $token->accessToken)
+            ->with('success', 'OAuth2-токен создан. Скопируйте его сейчас: повторно показать секрет нельзя.');
+    }
+
+    // отзыв только собственного токена
+    public function revokeApiToken(Request $request, string $tokenId): RedirectResponse
+    {
+        $token = $request->user()->tokens()->findOrFail($tokenId);
+        $token->revoke();
+
+        return redirect()
+            ->route('profile.edit')
+            ->with('success', 'OAuth2-токен отозван.');
     }
 
     // обновление имени, username и email

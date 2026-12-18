@@ -24,6 +24,8 @@ Route::middleware('auth')->group(function () {
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::patch('profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::post('profile/api-tokens', [ProfileController::class, 'createApiToken'])->name('profile.apiTokens.store');
+    Route::delete('profile/api-tokens/{tokenId}', [ProfileController::class, 'revokeApiToken'])->name('profile.apiTokens.destroy');
 
     // лента друзей
     Route::get('feed', [FeedController::class, 'index'])->name('feed.index');

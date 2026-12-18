@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passport\Passport;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,6 +24,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Passport::tokensCan([
+            'albums:read' => 'Просмотр альбомов и треков',
+            'albums:write' => 'Создание и изменение альбомов',
+            'tracks:read' => 'Просмотр треков',
+            'tracks:write' => 'Добавление и изменение треков',
+        ]);
+        Passport::tokensExpireIn(now()->addDays(30));
+
         // правила доступа для альбомов
         Gate::define('update-album', function (User $user, Album $album) {
             return $user->isAdmin() || (int) $album->user_id === (int) $user->id;
