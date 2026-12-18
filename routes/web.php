@@ -35,6 +35,7 @@ Route::middleware('auth')->group(function () {
 
     // комментарии к альбомам
     Route::post('albums/{album}/comments', [CommentController::class, 'store'])->name('comments.store');
+    Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
 
     Route::get('albums/{album}/edit', [AlbumController::class, 'edit'])->name('albums.edit');
     Route::put('albums/{album}', [AlbumController::class, 'update'])->name('albums.update');
