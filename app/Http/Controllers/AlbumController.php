@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use RuntimeException;
@@ -16,6 +17,15 @@ use Throwable;
 
 class AlbumController extends Controller
 {
+    // допустимые символы в названиях и имени исполнителя
+    private const NAME_PATTERN = '~^[\p{Cyrillic}\p{Latin}0-9][\p{Cyrillic}\p{Latin}0-9 .,\-–—"\'!:?&()$]*$~u';
+
+    // описание и факт должны начинаться с буквы или цифры
+    private const TEXT_START_PATTERN = '~^[\p{Cyrillic}\p{Latin}0-9]~u';
+
+    // текст ошибки для допустимых символов
+    private const NAME_RULE_MESSAGE = 'должно начинаться с буквы (кириллица или латиница) или цифры и может содержать только буквы, цифры, пробел и символы . , - — – " \' ! : ? & ( ) $';
+
     // список альбомов
     public function index()
     {
@@ -40,17 +50,6 @@ class AlbumController extends Controller
 
         $attributes = $this->albumAttributes($validated, $request);
         $tracks = $this->normalizeTracks($validated['tracks']);
-        $imageHash = $this->uploadedImageHash($request);
-
-        // проверяем полный дубликат
-        $duplicate = $this->findDuplicate($attributes, $tracks, $imageHash);
-
-        if ($duplicate !== null) {
-            return back()
-                ->withInput()
-                ->withErrors(['duplicate' => 'Данный альбом уже существует!'])
-                ->with('duplicateAlbum', $this->duplicateAlbumData($duplicate));
-        }
 
         $storedImagePath = null;
 
@@ -60,7 +59,6 @@ class AlbumController extends Controller
             }
 
             $attributes['image_path'] = $storedImagePath;
-            $attributes['image_hash'] = $imageHash;
 
             DB::transaction(function () use ($attributes, $tracks) {
                 $album = Album::create($attributes);
@@ -101,25 +99,10 @@ class AlbumController extends Controller
     {
         $album = Album::findOrFail($id);
 
-        $validated = $this->validateAlbum($request);
+        $validated = $this->validateAlbum($request, $album->id);
 
         $attributes = $this->albumAttributes($validated, $request);
         $tracks = $this->normalizeTracks($validated['tracks']);
-
-        // если новую обложку не загружали, берём старый хеш
-        $imageHash = $request->hasFile('image')
-            ? $this->uploadedImageHash($request)
-            : $album->image_hash;
-
-        // проверяем дубликат, кроме самого себя
-        $duplicate = $this->findDuplicate($attributes, $tracks, $imageHash, $album->id);
-
-        if ($duplicate !== null) {
-            return back()
-                ->withInput()
-                ->withErrors(['duplicate' => 'Данный альбом уже существует!'])
-                ->with('duplicateAlbum', $this->duplicateAlbumData($duplicate));
-        }
 
         $oldImagePath = $album->image_path;
         $newImagePath = null;
@@ -129,7 +112,6 @@ class AlbumController extends Controller
                 $newImagePath = $this->storeResizedImage($request->file('image'));
 
                 $attributes['image_path'] = $newImagePath;
-                $attributes['image_hash'] = $imageHash;
             }
 
             DB::transaction(function () use ($album, $attributes, $tracks) {
@@ -185,21 +167,31 @@ class AlbumController extends Controller
     }
 
     // восстановление альбома из корзины
-    public function restore(Request $request, string $id)
+    public function restore(string $id)
     {
         $album = Album::onlyTrashed()->findOrFail($id);
         $album->restore();
 
-        // из формы дубликата возвращаем пользователя сразу к восстановленному альбому
-        if ($request->input('redirect') === 'album') {
-            return redirect()
-                ->route('albums.show', $album)
-                ->with('success', 'Альбом восстановлен.');
-        }
-
         return redirect()
             ->route('albums.trash')
             ->with('success', 'Альбом восстановлен.');
+    }
+
+    // проверка дубликата при вводе в форме
+    public function checkDuplicate(Request $request)
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string'],
+            'artist' => ['required', 'string'],
+            'ignore' => ['nullable', 'integer'],
+        ]);
+
+        $duplicate = $this->findDuplicate(
+            ['title' => $data['title'], 'artist' => $data['artist']],
+            isset($data['ignore']) ? (int) $data['ignore'] : null
+        );
+
+        return response()->json(['duplicate' => $duplicate !== null]);
     }
 
     // окончательное удаление альбома
@@ -235,25 +227,32 @@ class AlbumController extends Controller
     }
 
     // серверная валидация
-    private function validateAlbum(Request $request): array
+    private function validateAlbum(Request $request, ?int $ignoreId = null): array
     {
         $this->prepareInput($request);
 
         $maxYear = (int) now()->year;
         $factEnabled = $request->boolean('interesting_fact_enabled');
 
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'type' => ['required', 'string', Rule::in(Album::TYPES)],
-            'title' => ['required', 'string', 'min:2', 'max:150'],
-            'artist' => ['required', 'string', 'min:2', 'max:200'],
+            'title' => ['required', 'string', 'min:2', 'max:150', 'regex:' . self::NAME_PATTERN],
+            'artist' => ['required', 'string', 'min:2', 'max:200', 'regex:' . self::NAME_PATTERN],
             'release_year' => ['required', 'integer', 'min:1860', 'max:' . $maxYear],
             'genre' => ['nullable', 'string', Rule::in(Album::GENRES)],
-            'description' => ['nullable', 'string', 'min:2', 'max:500'],
+            'description' => [
+                'nullable',
+                'string',
+                'min:2',
+                'max:500',
+                'regex:' . self::TEXT_START_PATTERN,
+            ],
             'interesting_fact' => [
                 $factEnabled ? 'required' : 'nullable',
                 'string',
                 'min:2',
                 'max:1000',
+                'regex:' . self::TEXT_START_PATTERN,
             ],
             'image' => [
                 'nullable',
@@ -262,7 +261,7 @@ class AlbumController extends Controller
                 'max:5120',
             ],
             'tracks' => ['required', 'array', 'min:1', 'max:50'],
-            'tracks.*.title' => ['required', 'string', 'min:1', 'max:200'],
+            'tracks.*.title' => ['required', 'string', 'min:2', 'max:200', 'regex:' . self::NAME_PATTERN],
             'tracks.*.duration_seconds' => ['required', 'integer', 'min:1', 'max:7200'],
             'tracks.*.explicit' => ['sometimes', 'boolean'],
             'tracks.*.availability_code' => [
@@ -274,9 +273,11 @@ class AlbumController extends Controller
             'type.required' => 'Выберите тип релиза.',
             'type.in' => 'Выбран недопустимый тип релиза.',
             'title.required' => 'Укажите название альбома.',
+            'title.regex' => 'Название ' . self::NAME_RULE_MESSAGE . '.',
             'title.min' => 'Название должно содержать минимум 2 символа.',
             'title.max' => 'Название не должно быть длиннее 150 символов.',
             'artist.required' => 'Укажите исполнителя.',
+            'artist.regex' => 'Имя исполнителя ' . self::NAME_RULE_MESSAGE . '.',
             'artist.min' => 'Имя исполнителя должно содержать минимум 2 символа.',
             'artist.max' => 'Имя исполнителя не должно быть длиннее 200 символов.',
             'release_year.required' => 'Укажите год выпуска.',
@@ -284,9 +285,11 @@ class AlbumController extends Controller
             'release_year.min' => 'Год выпуска не может быть раньше 1860.',
             'release_year.max' => 'Год выпуска не может быть в будущем.',
             'genre.in' => 'Выбран недопустимый жанр.',
+            'description.regex' => 'Описание должно начинаться с буквы (кириллица или латиница) или цифры.',
             'description.min' => 'Описание должно содержать минимум 2 символа.',
             'description.max' => 'Описание не должно быть длиннее 500 символов.',
             'interesting_fact.required' => 'Заполните интересный факт или выключите его.',
+            'interesting_fact.regex' => 'Интересный факт должен начинаться с буквы (кириллица или латиница) или цифры.',
             'interesting_fact.min' => 'Интересный факт должен содержать минимум 2 символа.',
             'interesting_fact.max' => 'Интересный факт не должен быть длиннее 1000 символов.',
             'image.image' => 'Файл должен быть изображением.',
@@ -296,6 +299,8 @@ class AlbumController extends Controller
             'tracks.min' => 'Добавьте хотя бы один трек.',
             'tracks.max' => 'В альбоме не может быть больше 50 треков.',
             'tracks.*.title.required' => 'Укажите название трека.',
+            'tracks.*.title.min' => 'Название трека должно содержать минимум 2 символа.',
+            'tracks.*.title.regex' => 'Название трека ' . self::NAME_RULE_MESSAGE . '.',
             'tracks.*.title.max' => 'Название трека не должно быть длиннее 200 символов.',
             'tracks.*.duration_seconds.required' => 'Укажите длительность трека.',
             'tracks.*.duration_seconds.integer' => 'Длительность должна быть числом.',
@@ -317,7 +322,26 @@ class AlbumController extends Controller
             'tracks.*.availability_code' => 'доступность трека',
         ]);
 
-        return $validated;
+        // проверяем дубликат вместе с остальными ошибками формы
+        $validator->after(function ($validator) use ($request, $ignoreId) {
+            $title = $request->input('title');
+            $artist = $request->input('artist');
+
+            if (!is_string($title) || !is_string($artist) || $title === '' || $artist === '') {
+                return;
+            }
+
+            $duplicate = $this->findDuplicate(
+                ['title' => $title, 'artist' => $artist],
+                $ignoreId
+            );
+
+            if ($duplicate !== null) {
+                $validator->errors()->add('duplicate', 'Данный альбом уже существует!');
+            }
+        });
+
+        return $validator->validate();
     }
 
     // убираем пробелы до валидации
@@ -403,120 +427,33 @@ class AlbumController extends Controller
         }
     }
 
-    // хеш загруженной картинки
-    private function uploadedImageHash(Request $request): ?string
+    // ищем альбом с тем же исполнителем и названием
+    private function findDuplicate(array $attributes, ?int $ignoreId = null): ?Album
     {
-        if (!$request->hasFile('image')) {
-            return null;
-        }
+        $title = $this->normalizeDuplicateText($attributes['title'] ?? null);
+        $artist = $this->normalizeDuplicateText($attributes['artist'] ?? null);
 
-        $hash = hash_file('sha256', $request->file('image')->getRealPath());
-
-        if ($hash === false) {
-            throw new RuntimeException('Не удалось вычислить хеш изображения');
-        }
-
-        return $hash;
-    }
-
-    // ищем полный дубликат
-    private function findDuplicate(
-        array $attributes,
-        array $tracks,
-        ?string $imageHash,
-        ?int $ignoreId = null
-    ): ?Album {
-        $existingAlbums = Album::withTrashed()->with('tracks')->get();
-
-        // эти поля заполняет пользователь
-        $fields = [
-            'type',
-            'title',
-            'artist',
-            'release_year',
-            'genre',
-            'description',
-            'interesting_fact',
-        ];
-
-        foreach ($existingAlbums as $existing) {
-            if ($ignoreId !== null && $existing->id === $ignoreId) {
-                continue;
-            }
-
-            $sameAlbum = true;
-
-            foreach ($fields as $field) {
-                if (
-                    $this->comparisonValue($existing->getAttribute($field))
-                    !== $this->comparisonValue($attributes[$field] ?? null)
-                ) {
-                    $sameAlbum = false;
-                    break;
+        return Album::withTrashed()
+            ->get()
+            ->first(function (Album $album) use ($title, $artist, $ignoreId) {
+                if ($ignoreId !== null && $album->id === $ignoreId) {
+                    return false;
                 }
-            }
 
-            if (!$sameAlbum) {
-                continue;
-            }
-
-            // обложка тоже часть введённых данных
-            if (
-                $this->comparisonValue($existing->image_hash)
-                !== $this->comparisonValue($imageHash)
-            ) {
-                continue;
-            }
-
-            $existingTracks = $existing->tracks
-                ->map(function (Track $track) {
-                    return [
-                        'track_number' => (int) $track->track_number,
-                        'title' => (string) $track->title,
-                        'duration_seconds' => (int) $track->duration_seconds,
-                        'explicit' => (bool) $track->explicit,
-                        'availability_code' => (int) $track->availability_code,
-                    ];
-                })
-                ->values()
-                ->all();
-
-            // даже разница в одну секунду уже не дубликат
-            if ($existingTracks === $tracks) {
-                return $existing;
-            }
-        }
-
-        return null;
+                return $this->normalizeDuplicateText($album->title) === $title
+                    && $this->normalizeDuplicateText($album->artist) === $artist;
+            });
     }
 
-    // краткие данные дубликата для сообщения об ошибке
-    private function duplicateAlbumData(Album $album): array
+    // приводим исполнителя и название к виду для сравнения
+    private function normalizeDuplicateText(?string $value): string
     {
-        return [
-            'id' => $album->id,
-            'title' => $album->title,
-            'artist' => $album->artist,
-            'trashed' => $album->trashed(),
-        ];
-    }
+        $value = preg_replace('/\s+/u', ' ', trim((string) $value));
 
-    // приводим значения к строке для сравнения
-    private function comparisonValue(mixed $value): ?string
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
+        // регистр не учитываем (НЕ НАДО)
+        // return mb_strtolower($value, 'UTF-8');
 
-        if ($value instanceof \DateTimeInterface) {
-            return $value->format('Y-m-d');
-        }
-
-        if (is_bool($value)) {
-            return $value ? '1' : '0';
-        }
-
-        return (string) $value;
+        return $value;
     }
 
     // уменьшаем и сохраняем обложку

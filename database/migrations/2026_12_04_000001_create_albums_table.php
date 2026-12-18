@@ -20,7 +20,6 @@ return new class extends Migration
 
             // обложка хранится в storage
             $table->string('image_path')->nullable();
-            $table->char('image_hash', 64)->nullable();
 
             // описание и необязательный факт
             $table->string('description', 500)->nullable();

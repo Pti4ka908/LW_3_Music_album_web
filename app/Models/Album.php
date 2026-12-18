@@ -71,7 +71,6 @@ class Album extends Model
         'description',
         'interesting_fact',
         'image_path',
-        'image_hash',
     ];
 
     protected function casts(): array

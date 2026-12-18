@@ -4,6 +4,21 @@ window.$ = window.jQuery = $;
 import * as bootstrap from 'bootstrap';
 window.bootstrap = bootstrap;
 
+// кириллица, латиница, цифры, пробел и разрешённые знаки
+const NAME_TEXT_PATTERN = /^[\p{Script=Cyrillic}\p{Script=Latin}0-9][\p{Script=Cyrillic}\p{Script=Latin}0-9 .,\-–—"'!:?&()$]*$/u;
+
+// первый символ текста должен быть буквой или цифрой
+const TEXT_START_PATTERN = /^[\p{Script=Cyrillic}\p{Script=Latin}0-9]/u;
+
+// проверка названия альбома, исполнителя или трека
+function nameError(text, label) {
+    if (!NAME_TEXT_PATTERN.test(text)) {
+        return `${label} должно начинаться с буквы (кириллица или латиница) или цифры и может содержать только буквы, цифры, пробел и символы . , - — – " ' ! : ? & ( ) $`;
+    }
+
+    return '';
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     // включаем подсказки и всплывающие справки
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (element) {
@@ -77,6 +92,7 @@ function initInterestingFact() {
     function sync() {
         container.hidden = !toggle.checked;
         field.disabled = !toggle.checked;
+        field.required = toggle.checked;
     }
 
     toggle.addEventListener('change', sync);
@@ -219,10 +235,14 @@ function initTrackRows() {
 
         let message = '';
 
-        if (value.length < 1) {
+        if (value.length === 0) {
             message = 'Укажите название трека';
+        } else if (value.length < 2) {
+            message = 'Название трека должно содержать минимум 2 символа';
         } else if (value.length > 200) {
             message = 'Название трека не должно быть длиннее 200 символов';
+        } else {
+            message = nameError(value, 'Название трека');
         }
 
         setRowError(row, input, input, 'track_title', message);
@@ -329,7 +349,7 @@ function initFormValidation() {
                 return 'Название не должно быть длиннее 150 символов';
             }
 
-            return '';
+            return nameError(text, 'Название');
         },
         artist: function (value) {
             const text = value.trim();
@@ -342,7 +362,7 @@ function initFormValidation() {
                 return 'Имя исполнителя не должно быть длиннее 200 символов';
             }
 
-            return '';
+            return nameError(text, 'Имя исполнителя');
         },
         release_year: function (value) {
             if (value === '') {
@@ -380,6 +400,10 @@ function initFormValidation() {
                 return 'Описание не должно быть длиннее 500 символов';
             }
 
+            if (!TEXT_START_PATTERN.test(text)) {
+                return 'Описание должно начинаться с буквы (кириллица или латиница) или цифры';
+            }
+
             return '';
         },
         interesting_fact: function (value) {
@@ -399,9 +423,105 @@ function initFormValidation() {
                 return 'Интересный факт не должен быть длиннее 1000 символов';
             }
 
+            if (!TEXT_START_PATTERN.test(text)) {
+                return 'Интересный факт должен начинаться с буквы (кириллица или латиница) или цифры';
+            }
+
             return '';
         },
     };
+
+    const duplicateBox = document.getElementById('duplicateError');
+    const titleInput = document.getElementById('title');
+    const artistInput = document.getElementById('artist');
+    let duplicateFound = false;
+    let duplicateTimer = null;
+    let duplicateRequestId = 0;
+
+    function duplicateValues() {
+        if (!titleInput || !artistInput) {
+            return null;
+        }
+
+        return {
+            title: titleInput.value.trim().replace(/\s+/g, ' '),
+            artist: artistInput.value.trim().replace(/\s+/g, ' '),
+        };
+    }
+
+    function duplicateKey(values) {
+        return values.title + '\u0000' + values.artist;
+    }
+
+    function showDuplicateError(show) {
+        duplicateFound = show;
+
+        if (duplicateBox) {
+            duplicateBox.hidden = !show;
+        }
+    }
+
+    function resetDuplicateError() {
+        duplicateRequestId++;
+        clearTimeout(duplicateTimer);
+        showDuplicateError(false);
+    }
+
+    function checkDuplicate() {
+        const values = duplicateValues();
+
+        if (!form.dataset.duplicateUrl || !values || values.title === '' || values.artist === '') {
+            return;
+        }
+
+        const key = duplicateKey(values);
+        const requestId = ++duplicateRequestId;
+
+        fetch(form.dataset.duplicateUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+            },
+            body: JSON.stringify({
+                title: values.title,
+                artist: values.artist,
+                ignore: form.dataset.albumId ? Number(form.dataset.albumId) : null,
+            }),
+        })
+            .then(function (response) {
+                return response.ok ? response.json() : null;
+            })
+            .then(function (data) {
+                if (!data || requestId !== duplicateRequestId) {
+                    return;
+                }
+
+                const current = duplicateValues();
+
+                if (!current || duplicateKey(current) !== key) {
+                    return;
+                }
+
+                showDuplicateError(Boolean(data.duplicate));
+            })
+            .catch(function () {
+                // при ошибке сети дубликат проверит сервер
+            });
+    }
+
+    function scheduleDuplicateCheck() {
+        resetDuplicateError();
+
+        const values = duplicateValues();
+
+        if (!values || values.title === '' || values.artist === '' || !form.dataset.duplicateUrl) {
+            return;
+        }
+
+        duplicateTimer = setTimeout(checkDuplicate, 400);
+    }
 
     function validateField(input) {
         const key = input.dataset.validate;
@@ -433,6 +553,10 @@ function initFormValidation() {
         input.addEventListener('change', function () {
             validateField(input);
         });
+
+        if (input.id === 'title' || input.id === 'artist') {
+            input.addEventListener('input', scheduleDuplicateCheck);
+        }
     });
 
     form.addEventListener('submit', function (event) {
@@ -483,6 +607,12 @@ function initFormValidation() {
             event.preventDefault();
             firstInvalid.focus();
             firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (duplicateFound) {
+            event.preventDefault();
+
+            if (duplicateBox) {
+                duplicateBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
         }
     });
 }

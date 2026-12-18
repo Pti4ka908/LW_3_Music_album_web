@@ -27,7 +27,6 @@ class AlbumSeeder extends Seeder
                 'description' => $data['description'],
                 'interesting_fact' => $data['interesting_fact'],
                 'image_path' => $imagePath,
-                'image_hash' => hash('sha256', Storage::disk('public')->get($imagePath)),
             ]);
 
             foreach ($data['tracks'] as $track) {

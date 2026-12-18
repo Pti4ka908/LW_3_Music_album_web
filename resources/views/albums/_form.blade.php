@@ -36,6 +36,8 @@
     method="POST"
     enctype="multipart/form-data"
     class="album-form"
+    data-duplicate-url="{{ route('albums.checkDuplicate') }}"
+    data-album-id="{{ $isEdit ? $album->id : '' }}"
     novalidate
 >
     @csrf
@@ -43,6 +45,10 @@
     @if ($isEdit)
         @method('PUT')
     @endif
+
+    <div id="duplicateError" class="alert alert-danger py-2" role="alert" hidden>
+        Данный альбом уже существует!
+    </div>
 
     {{-- основная информация --}}
     <div class="card album-card mb-4">
@@ -345,7 +351,7 @@
                                 name="tracks[{{ $index }}][title]"
                                 class="form-control"
                                 value="{{ old("tracks.$index.title", $track['title'] ?? '') }}"
-                                minlength="1"
+                                minlength="2"
                                 maxlength="200"
                                 required
                                 data-track-title
@@ -505,7 +511,7 @@
                 id="track_title___INDEX__"
                 name="tracks[__INDEX__][title]"
                 class="form-control"
-                minlength="1"
+                minlength="2"
                 maxlength="200"
                 required
                 data-track-title
