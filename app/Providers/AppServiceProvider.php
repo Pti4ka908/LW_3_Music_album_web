@@ -47,7 +47,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('delete-comment', function (User $user, Comment $comment) {
-            return $user->isAdmin();
+            return $user->isAdmin() || (int) $comment->user_id === (int) $user->id;
         });
 
         // счётчик удалённых альбомов для ссылки на корзину
@@ -56,7 +56,9 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with(
                 'trashedCount',
-                $user && $user->isAdmin() ? Album::onlyTrashed()->count() : 0
+                $user && $user->isAdmin()
+                    ? Album::onlyTrashed()->count() + Comment::onlyTrashed()->count()
+                    : 0
             );
         });
     }

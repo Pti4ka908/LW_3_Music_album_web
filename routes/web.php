@@ -53,6 +53,10 @@ Route::middleware(['auth', 'can:manage-trash'])->group(function () {
     Route::delete('albums/trash/force-delete-all', [AlbumController::class, 'forceDeleteAll'])->name('albums.forceDeleteAll');
     Route::patch('albums/{id}/restore', [AlbumController::class, 'restore'])->name('albums.restore');
     Route::delete('albums/{id}/force-delete', [AlbumController::class, 'forceDelete'])->name('albums.forceDelete');
+    Route::patch('comments/trash/restore-all', [CommentController::class, 'restoreAll'])->name('comments.restoreAll');
+    Route::delete('comments/trash/force-delete-all', [CommentController::class, 'forceDeleteAll'])->name('comments.forceDeleteAll');
+    Route::patch('comments/{id}/restore', [CommentController::class, 'restore'])->name('comments.restore');
+    Route::delete('comments/{id}/force-delete', [CommentController::class, 'forceDelete'])->name('comments.forceDelete');
 });
 
 // подробная страница альбома (регистрируется после конкретных маршрутов)

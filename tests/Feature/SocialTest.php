@@ -121,7 +121,57 @@ class SocialTest extends TestCase
         $this->assertSame(0, Comment::count());
     }
 
-    public function test_only_admin_can_delete_any_comment(): void
+    public function test_comment_owner_can_delete_own_comment_and_admin_can_delete_any(): void
+    {
+        $owner = User::factory()->create(['username' => 'owner']);
+        $author = User::factory()->create(['username' => 'author']);
+        $otherAuthor = User::factory()->create(['username' => 'other-author']);
+        $admin = User::factory()->create(['username' => 'admin', 'is_admin' => true]);
+        $album = $this->makeAlbum($owner);
+        $ownComment = $album->comments()->create([
+            'user_id' => $author->id,
+            'body' => 'Свой комментарий',
+        ]);
+        $otherComment = $album->comments()->create([
+            'user_id' => $otherAuthor->id,
+            'body' => 'Чужой комментарий',
+        ]);
+
+        $this->actingAs($author)
+            ->get('/albums/'.$album->id)
+            ->assertOk()
+            ->assertSee('Свой комментарий')
+            ->assertSee('В корзину')
+            ->assertDontSee('comments/'.$otherComment->id);
+
+        $this->actingAs($author)
+            ->delete('/comments/'.$ownComment->id)
+            ->assertRedirect('/albums/'.$album->id)
+            ->assertSessionHas('success', 'Комментарий перемещён в корзину.');
+
+        $this->assertSoftDeleted('comments', ['id' => $ownComment->id]);
+
+        $this->actingAs($author)
+            ->delete('/comments/'.$otherComment->id)
+            ->assertForbidden();
+
+        $this->assertNotSoftDeleted('comments', ['id' => $otherComment->id]);
+
+        $this->actingAs($admin)
+            ->get('/albums/'.$album->id)
+            ->assertOk()
+            ->assertSee('Чужой комментарий')
+            ->assertSee('В корзину');
+
+        $this->actingAs($admin)
+            ->delete('/comments/'.$otherComment->id)
+            ->assertRedirect('/albums/'.$album->id)
+            ->assertSessionHas('success', 'Комментарий перемещён в корзину.');
+
+        $this->assertSoftDeleted('comments', ['id' => $otherComment->id]);
+    }
+
+    public function test_admin_comment_trash_tab_can_restore_and_permanently_delete_comments(): void
     {
         $owner = User::factory()->create(['username' => 'owner']);
         $author = User::factory()->create(['username' => 'author']);
@@ -129,31 +179,70 @@ class SocialTest extends TestCase
         $album = $this->makeAlbum($owner);
         $comment = $album->comments()->create([
             'user_id' => $author->id,
-            'body' => 'Комментарий для удаления',
+            'body' => 'Комментарий в корзине',
         ]);
 
-        $this->actingAs($author)
-            ->get('/albums/'.$album->id)
-            ->assertOk()
-            ->assertDontSee('Удалить этот комментарий?');
-
-        $this->actingAs($author)
-            ->delete('/comments/'.$comment->id)
-            ->assertForbidden();
-
-        $this->assertDatabaseHas('comments', ['id' => $comment->id]);
+        $this->actingAs($author)->delete('/comments/'.$comment->id);
+        $this->assertSoftDeleted('comments', ['id' => $comment->id]);
 
         $this->actingAs($admin)
-            ->get('/albums/'.$album->id)
+            ->get('/albums/trash?tab=comments')
             ->assertOk()
-            ->assertSee('Удалить');
+            ->assertSee('Альбомы')
+            ->assertSee('Комментарии')
+            ->assertSee('Комментарий в корзине')
+            ->assertSee('Восстановить всё')
+            ->assertSee('Удалить всё');
 
         $this->actingAs($admin)
-            ->delete('/comments/'.$comment->id)
-            ->assertRedirect('/albums/'.$album->id)
-            ->assertSessionHas('success', 'Комментарий удалён.');
+            ->patch('/comments/'.$comment->id.'/restore')
+            ->assertRedirect('/albums/trash?tab=comments')
+            ->assertSessionHas('success', 'Комментарий восстановлен.');
+
+        $this->assertNotSoftDeleted('comments', ['id' => $comment->id]);
+
+        $this->actingAs($author)->delete('/comments/'.$comment->id);
+        $this->actingAs($admin)
+            ->delete('/comments/'.$comment->id.'/force-delete')
+            ->assertRedirect('/albums/trash?tab=comments')
+            ->assertSessionHas('success', 'Комментарий удалён навсегда.');
 
         $this->assertDatabaseMissing('comments', ['id' => $comment->id]);
+    }
+
+    public function test_admin_can_bulk_restore_and_permanently_delete_comments(): void
+    {
+        $owner = User::factory()->create(['username' => 'owner']);
+        $author = User::factory()->create(['username' => 'author']);
+        $admin = User::factory()->create(['username' => 'admin', 'is_admin' => true]);
+        $album = $this->makeAlbum($owner);
+        $comments = $album->comments()->createMany([
+            ['user_id' => $author->id, 'body' => 'Первый удалённый комментарий'],
+            ['user_id' => $author->id, 'body' => 'Второй удалённый комментарий'],
+        ]);
+
+        foreach ($comments as $comment) {
+            $this->actingAs($author)->delete('/comments/'.$comment->id);
+        }
+
+        $this->actingAs($admin)
+            ->patch('/comments/trash/restore-all')
+            ->assertRedirect('/albums/trash?tab=comments')
+            ->assertSessionHas('success', 'Восстановлено комментариев: 2.');
+
+        foreach ($comments as $comment) {
+            $this->assertNotSoftDeleted('comments', ['id' => $comment->id]);
+            $this->actingAs($author)->delete('/comments/'.$comment->id);
+        }
+
+        $this->actingAs($admin)
+            ->delete('/comments/trash/force-delete-all')
+            ->assertRedirect('/albums/trash?tab=comments')
+            ->assertSessionHas('success', 'Удалено комментариев навсегда: 2.');
+
+        foreach ($comments as $comment) {
+            $this->assertDatabaseMissing('comments', ['id' => $comment->id]);
+        }
     }
 
     public function test_friendship_creates_reverse_link_and_removal_deletes_both_directions(): void

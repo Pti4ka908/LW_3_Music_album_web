@@ -57,6 +57,67 @@ class CommentController extends Controller
 
         return redirect()
             ->route('albums.show', $album)
-            ->with('success', 'Комментарий удалён.');
+            ->with('success', 'Комментарий перемещён в корзину.');
+    }
+
+    // восстановление комментария из административной корзины
+    public function restore(string $id): RedirectResponse
+    {
+        Gate::authorize('manage-trash');
+
+        Comment::onlyTrashed()->findOrFail($id)->restore();
+
+        return $this->redirectToTrash('Комментарий восстановлен.');
+    }
+
+    // окончательное удаление комментария
+    public function forceDelete(string $id): RedirectResponse
+    {
+        Gate::authorize('manage-trash');
+
+        Comment::onlyTrashed()->findOrFail($id)->forceDelete();
+
+        return $this->redirectToTrash('Комментарий удалён навсегда.');
+    }
+
+    // восстановление всех удалённых комментариев
+    public function restoreAll(): RedirectResponse
+    {
+        Gate::authorize('manage-trash');
+
+        $comments = Comment::onlyTrashed()->get();
+        $count = $comments->count();
+
+        foreach ($comments as $comment) {
+            $comment->restore();
+        }
+
+        return $this->redirectToTrash(
+            $count > 0 ? "Восстановлено комментариев: {$count}." : 'Корзина комментариев уже пуста.'
+        );
+    }
+
+    // окончательное удаление всех комментариев из корзины
+    public function forceDeleteAll(): RedirectResponse
+    {
+        Gate::authorize('manage-trash');
+
+        $comments = Comment::onlyTrashed()->get();
+        $count = $comments->count();
+
+        foreach ($comments as $comment) {
+            $comment->forceDelete();
+        }
+
+        return $this->redirectToTrash(
+            $count > 0 ? "Удалено комментариев навсегда: {$count}." : 'Корзина комментариев уже пуста.'
+        );
+    }
+
+    private function redirectToTrash(string $message): RedirectResponse
+    {
+        return redirect()
+            ->route('albums.trash', ['tab' => 'comments'])
+            ->with('success', $message);
     }
 }
